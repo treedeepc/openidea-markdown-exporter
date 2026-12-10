@@ -1,0 +1,37 @@
+[package]
+name = "openidea-plugin-cn-treedeep-mdgo"
+version = "0.2.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+openidea-plugin = { git = "https://github.com/l0ng-ai/openidea", tag = "v0.1.59" }
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
+printpdf = { version = "0.7.0", default-features = false, features = ["font_subsetting"] }
+ttf-parser = "0.25"
+tiny-skia = "0.11"
+zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
+image = { version = "0.25.9", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "tiff"] }
+percent-encoding = "2.3.2"
+linkify = "0.10"
+roxmltree = "0.21.2"
+brotli = { version = "9.1.5", default-features = false, features = ["std"] }
+png = "0.18.1"
+base64 = "0.22"
+
+# printpdf 0.7 incorrectly excludes WASI Preview 2 from its date shim.
+# The local MIT patch uses time::OffsetDateTime on WASI and preserves the browser date stub.
+[patch.crates-io]
+printpdf = { path = "vendor/printpdf" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"

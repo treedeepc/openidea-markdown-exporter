@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Independent parsers verify outputs produced by the real WASM runtime."""
+from pathlib import Path
+import hashlib, json, struct, subprocess, sys, xml.etree.ElementTree as ET, zipfile, zlib
+from PIL import Image, ImageChops
+
+root=Path(sys.argv[1]).resolve()
+report=json.loads((root/'report.json').read_text())
+assert report.get('status')=='PASS', report
+checks={}
+for path in sorted(root.glob('*.png')):
+    if path.name=='pixel.png': continue
+    payload=path.read_bytes()
+    assert payload[:8]==b'\x89PNG\r\n\x1a\n'
+    pos=8
+    chunks=[]
+    while pos < len(payload):
+        size=struct.unpack('>I',payload[pos:pos+4])[0]
+        kind=payload[pos+4:pos+8]
+        data=payload[pos+8:pos+8+size]
+        crc=struct.unpack('>I',payload[pos+8+size:pos+12+size])[0]
+        assert zlib.crc32(kind+data)&0xffffffff==crc, (path.name,kind)
+        chunks.append(kind.decode('ascii'))
+        pos += size+12
+    assert pos==len(payload) and chunks[-1]=='IEND'
+    with Image.open(path) as im:
+        im.load()
+        assert im.mode=='RGB' and im.width > 500 and im.height > 500
+        assert ImageChops.difference(im,Image.new('RGB',im.size,'white')).getbbox()
+        dpi=im.info.get('dpi')
+        expected=72 if path.name=='long72.png' else 300 if path.name=='long300.png' else 150
+        assert dpi and all(abs(d-expected)<0.02 for d in dpi), (path.name,dpi)
+        checks[path.name]={'kind':'PNG','bytes':len(payload),'size':im.size,'dpi':dpi,'crc_all_chunks':True,'full_decode':True,'nonwhite_content':True}
+
+ns={'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main','r':'http://schemas.openxmlformats.org/package/2006/relationships'}
+with zipfile.ZipFile(root/'word.docx') as archive:
+    assert archive.testzip() is None
+    for name in archive.namelist():
+        if name.endswith(('.xml','.rels')):
+            ET.fromstring(archive.read(name))
+    document=ET.fromstring(archive.read('word/document.xml'))
+    text=''.join(t.text or '' for t in document.findall('.//w:t',ns))
+    assert all(token in text for token in ('TOKEN-END-55','中文内容 54','粗体','斜体','删除线','已完成','待办'))
+    toc=document.find('.//w:fldSimple',ns)
+    assert toc is not None and 'TOC' in toc.get('{'+ns['w']+'}instr','')
+    table_headers=document.findall('.//w:tblHeader',ns)
+    assert table_headers
+    media=[name for name in archive.namelist() if name.startswith('word/media/')]
+    assert any(name.endswith('.svg') for name in media) and any(name.endswith('.png') for name in media)
+    links=ET.fromstring(archive.read('word/_rels/document.xml.rels'))
+    assert any(e.get('Target')=='https://treedeep.cn' for e in links)
+    if '扩展表说明' in (root/'word.md').read_text():
+        assert len(table_headers)>=3
+        assert document.findall('.//w:gridSpan',ns)
+        assert all(token in text for token in ('组标题','头甲','头乙','头丙','跨列内容','尾列','额外内容','扩展表说明'))
+    checks['word.docx']={'kind':'DOCX','zip_crc':True,'all_xml_parse':True,'repeated_header_rows':len(table_headers),'grid_spans':len(document.findall('.//w:gridSpan',ns)),'rows':len(document.findall('.//w:tr',ns)),'svg_and_png_embedded':True,'toc_field':True,'hyperlink':True,'final_token':True,'media':media}
+
+qpdf=subprocess.run(['qpdf','--check',str(root/'rich.pdf')],capture_output=True,text=True)
+assert qpdf.returncode==0, qpdf.stdout+qpdf.stderr
+pdf=subprocess.run([str(Path(__file__).with_name('inspect-pdf')),str(root/'rich.pdf')],capture_output=True,text=True)
+assert pdf.returncode==0,pdf.stdout+pdf.stderr
+checks['rich.pdf']={'kind':'PDF','qpdf_check':True,**json.loads(pdf.stdout)}
+component = root/'input-plugin.wasm'
+if not component.exists(): component = Path(report['component'])
+checks['component_sha256']=hashlib.sha256(component.read_bytes()).hexdigest()
+if (root/'component-input.json').exists():
+    assert checks['component_sha256']==json.loads((root/'component-input.json').read_text())['sha256']
+result={'status':'PASS','not_ui_acceptance':True,'independent_artifact_checks':checks}
+(root/'artifact-verification.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
+print(json.dumps(result,ensure_ascii=False,indent=2))

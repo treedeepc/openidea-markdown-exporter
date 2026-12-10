@@ -1,0 +1,29 @@
+# Rust build / generated WebAssembly
+/target/
+/dist/
+**/target/
+
+# Release archives, distributed only as GitHub release assets
+*.oiplugin
+
+# Local secrets and machine-specific settings (never commit signing keys)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.secret
+
+# IDE and OS state
+.DS_Store
+.idea/
+.openidea/
+.vscode/
+*.swp
+*.log
+*.tmp
+
+# Generated validation binaries and local test captures
+/docs/verification/

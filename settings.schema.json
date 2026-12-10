@@ -1,0 +1,29 @@
+{
+  "properties": {
+    "pngDpi": {
+      "type": "string",
+      "title": "Default PNG resolution",
+      "description": "Used by the default PNG actions. The context menu also offers each resolution directly.",
+      "enum": [
+        "72",
+        "96",
+        "150",
+        "200",
+        "300"
+      ],
+      "default": "150"
+    },
+    "includeNavigation": {
+      "type": "boolean",
+      "title": "Table of contents / bookmarks",
+      "description": "Include nested PDF bookmarks and an automatic Word table of contents.",
+      "default": true
+    },
+    "httpImageHost": {
+      "type": "string",
+      "title": "Allowed HTTP image host",
+      "description": "Optional exact host or URL for unencrypted images. Requires the matching network permission. Leave empty for HTTPS only.",
+      "default": ""
+    }
+  }
+}

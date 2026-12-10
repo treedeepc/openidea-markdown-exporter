@@ -1,0 +1,330 @@
+id = "treedeep.mdgo"
+name = "Markdown Exporter"
+version = "0.2.0"
+change-notes-file = "CHANGELOG.md"
+description = "Export Markdown as PDF, PNG, editable Word, or offline HTML to the source folder."
+authors = ["TreeDeep <shushen@treedeep.cn>"]
+homepage = "https://treedeep.cn"
+categories = ["tools"]
+icon = "icon.svg"
+icon-dark = "icon_dark.svg"
+engines.openidea = "^1.22"
+wasm = "dist/plugin.wasm"
+
+[capabilities]
+required = ["project.read", "editor.read", "project.write", "process:python3"]
+optional = ["net:ask", "net.http:setting:httpImageHost"]
+
+[capabilities.reasons]
+"project.write" = "Write exported HTML beside the Markdown source inside the open project."
+"process:python3" = "Write binary PDF, PNG and DOCX beside Markdown in a trusted project using an atomic Python helper; no network or shell."
+"net:ask" = "Download Markdown images from HTTPS hosts after the IDE asks for each host."
+"net.http:setting:httpImageHost" = "Download images from the explicitly configured HTTP host; HTTPS is preferred."
+
+[contributes.settings]
+title = "Markdown Exporter"
+schema = "settings.schema.json"
+
+[[contributes.commands]]
+id = "export-pdf"
+title = "Markdown Exporter: PDF"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png"
+title = "Markdown Exporter: PNG Long Image"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-pages"
+title = "Markdown Exporter: PNG Pages"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-docx"
+title = "Markdown Exporter: Word DOCX"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-html"
+title = "Markdown Exporter: HTML"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-settings"
+title = "Markdown Exporter: Export Settings"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-72"
+title = "Markdown Exporter: PNG Long Image · 72 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-pages-72"
+title = "Markdown Exporter: PNG Pages · 72 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-96"
+title = "Markdown Exporter: PNG Long Image · 96 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-pages-96"
+title = "Markdown Exporter: PNG Pages · 96 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-150"
+title = "Markdown Exporter: PNG Long Image · 150 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-pages-150"
+title = "Markdown Exporter: PNG Pages · 150 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-200"
+title = "Markdown Exporter: PNG Long Image · 200 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-pages-200"
+title = "Markdown Exporter: PNG Pages · 200 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-300"
+title = "Markdown Exporter: PNG Long Image · 300 DPI"
+category = "Markdown Exporter"
+
+[[contributes.commands]]
+id = "export-png-pages-300"
+title = "Markdown Exporter: PNG Pages · 300 DPI"
+category = "Markdown Exporter"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-pdf"
+submenu = "Markdown Export"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-docx"
+submenu = "Markdown Export"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-html"
+submenu = "Markdown Export"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-settings"
+submenu = "Markdown Export"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-72"
+submenu = "Export PNG Long Image"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-96"
+submenu = "Export PNG Long Image"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-150"
+submenu = "Export PNG Long Image"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-200"
+submenu = "Export PNG Long Image"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-300"
+submenu = "Export PNG Long Image"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-pages-72"
+submenu = "Export PNG Pages"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-pages-96"
+submenu = "Export PNG Pages"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-pages-150"
+submenu = "Export PNG Pages"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-pages-200"
+submenu = "Export PNG Pages"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "export-png-pages-300"
+submenu = "Export PNG Pages"
+when = "editorLangId == markdown"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-pdf"
+submenu = "Markdown Export"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-docx"
+submenu = "Markdown Export"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-html"
+submenu = "Markdown Export"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-settings"
+submenu = "Markdown Export"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-72"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-96"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-150"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-200"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-300"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-pages-72"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-pages-96"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-pages-150"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-pages-200"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "editorTab.context"
+command = "export-png-pages-300"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-pdf"
+submenu = "Markdown Export"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-docx"
+submenu = "Markdown Export"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-html"
+submenu = "Markdown Export"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-settings"
+submenu = "Markdown Export"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-72"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-96"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-150"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-200"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-300"
+submenu = "Export PNG Long Image"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-pages-72"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-pages-96"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-pages-150"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-pages-200"
+submenu = "Export PNG Pages"
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-png-pages-300"
+submenu = "Export PNG Pages"
