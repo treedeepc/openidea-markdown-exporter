@@ -119,11 +119,16 @@ fn choose_source(ctx: &Invocation, arg: Option<&str>) -> Result<String, Error> {
         }
         return Ok(path);
     }
-    // A context action may supply a file path as its argument even when the
-    // host did not populate selected_paths().
-    if let Some(path) = arg.filter(|path| is_markdown(path)) {
+    // 文件树、页签或命令参数明确指定的文件优先；无效目标不能退回另一个活动文件。
+    if let Some(path) = arg {
+        if !is_markdown(path) {
+            return Err(Error::Invalid(
+                "指定的不是 Markdown 文件（.md/.markdown）".into(),
+            ));
+        }
         return Ok(path.to_owned());
     }
+    // 正文右键不传文件参数或 selected_paths，只有此时才使用当前编辑器。
     if let Some(editor) = ctx.editor() {
         let path = editor.path();
         if is_markdown(&path) {
@@ -454,10 +459,75 @@ mod tests {
     }
 
     #[test]
+    fn source_selection_argument_exports_named_file_over_active_editor() {
+        let h = with_grants();
+        h.open_editor("/project/active.md", "markdown", "# 活动文件", &[]);
+        h.add_file("/project/chosen.markdown", "# 右键目标");
+
+        let result = Main
+            .run_command(
+                "export-html",
+                &h.invocation(),
+                Some("/project/chosen.markdown"),
+            )
+            .unwrap()
+            .unwrap();
+        let project = h.invocation().project().unwrap();
+        assert!(result.contains("/project/chosen.html"));
+        let output = project.read_file("/project/chosen.html").unwrap();
+        assert!(output.contains("右键目标"));
+        assert!(!output.contains("活动文件"));
+        assert!(!project.exists("/project/active.html").unwrap());
+        assert!(h.process_runs().is_empty());
+    }
+
+    #[test]
+    fn source_selection_invalid_argument_never_exports_active_editor() {
+        let h = with_grants();
+        h.open_editor("/project/active.md", "markdown", "# 不应导出", &[]);
+
+        for path in ["/project/main.rs", "/project/docs", ""] {
+            assert!(matches!(
+                Main.run_command("export-html", &h.invocation(), Some(path)),
+                Err(Error::Invalid(_))
+            ));
+        }
+        assert!(
+            !h.invocation()
+                .project()
+                .unwrap()
+                .exists("/project/active.html")
+                .unwrap()
+        );
+        assert!(h.process_runs().is_empty());
+    }
+
+    #[test]
+    fn source_selection_file_context_works_without_open_editor() {
+        let h = with_grants();
+        h.add_file("/project/README.MD", "# 单独选择的文件");
+        h.select_paths(&["/project/README.MD"]);
+        assert!(h.invocation().editor().is_none());
+        assert_eq!(
+            choose_source(&h.invocation(), None).unwrap(),
+            "/project/README.MD"
+        );
+        h.select_paths(&[]);
+        assert_eq!(
+            choose_source(&h.invocation(), Some("/project/README.MD")).unwrap(),
+            "/project/README.MD"
+        );
+    }
+
+    #[test]
     fn uses_unsaved_editor_content() {
         let h = with_grants();
         h.open_editor("/project/demo.md", "markdown", "# unsaved", &[]);
         h.add_file("/project/demo.md", "# old");
+        assert_eq!(
+            choose_source(&h.invocation(), None).unwrap(),
+            "/project/demo.md"
+        );
         assert_eq!(
             load_source(&h.invocation(), "/project/demo.md").unwrap(),
             "# unsaved"
@@ -467,6 +537,7 @@ mod tests {
     #[test]
     fn rejects_non_markdown_source_and_multiple_selection() {
         let h = with_grants();
+        h.open_editor("/project/active.md", "markdown", "# 不应导出", &[]);
         h.select_paths(&["/project/a.rs"]);
         assert!(choose_source(&h.invocation(), None).is_err());
         h.select_paths(&["/project/a.md", "/project/b.md"]);

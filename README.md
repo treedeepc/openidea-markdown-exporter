@@ -3,7 +3,7 @@
 **作者：TreeDeep <shushen@treedeep.cn>**  
 **官网：https://treedeep.cn**  
 **插件 ID：treedeep.mdgo**  
-**版本：0.2.0 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
+**版本：0.2.1 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
 
 **源码：** https://github.com/treedeepc/openidea-markdown-exporter  
 **许可：** MIT（原创源码）；字体和第三方组件保留各自授权，详见 [NOTICE.md](NOTICE.md)。
@@ -12,11 +12,13 @@ PDF、PNG、Word 以原 md2other 的实际实现为功能基准，使用共享�
 
 ## 使用
 
-在 Markdown 编辑器、编辑器页签或项目树中右键：
+在 Markdown **源码编辑区**中右键，或在编辑器页签／项目树中右键单个 `.md`、`.markdown` 文件：
 
 - **导出 Markdown**：PDF、Word DOCX、HTML，以及导出设置。
 - **导出 PNG 长图**：直接选择 72、96、150、200 或 300 DPI。
 - **导出 PNG 分页**：直接选择 72、96、150、200 或 300 DPI。
+
+OpenIDEA 0.1.59 的 Markdown 预览正文未提供插件右键扩展点。预览时可在该文件的页签／项目树中右键，或切回源码编辑区使用以上菜单。源码编辑区按当前编辑器确定文件，页签和项目树按右键目标确定文件；无效目标不会改为导出其它活动文件。
 
 格式与清晰度通过原生菜单选择，不使用搜索输入框，也不弹出导出目录输入框。所有输出默认位于当前 Markdown 文件目录：
 
@@ -73,7 +75,7 @@ OpenIDEA 的 Wasm 运行内存有限。长图最多 30,000 像素高；单个二
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.0.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.1.oiplugin
 
 开发目录仍可通过 openidea-plugin link 注册，然后在 IDE 的插件设置中重新扫描／重载。无签名包用于本地安装；独立签名包需要市场索引已登记 treedeep 的发布者公钥。
 

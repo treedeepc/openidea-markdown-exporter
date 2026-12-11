@@ -1,6 +1,6 @@
 id = "treedeep.mdgo"
 name = "Markdown Exporter"
-version = "0.2.0"
+version = "0.2.1"
 change-notes-file = "CHANGELOG.md"
 description = "Export Markdown as PDF, PNG, editable Word, or offline HTML to the source folder."
 authors = ["TreeDeep <shushen@treedeep.cn>"]
@@ -189,142 +189,172 @@ command = "export-png-pages-300"
 submenu = "Export PNG Pages"
 when = "editorLangId == markdown"
 
+# 文件树和页签按右键目标判断，避免目录、多选或其它文件出现导出命令。
+# 正文 editor.context 只提供 editorLangId，不能复用此处的 resource* 条件。
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-pdf"
 submenu = "Markdown Export"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-docx"
 submenu = "Markdown Export"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-html"
 submenu = "Markdown Export"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-settings"
 submenu = "Markdown Export"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-72"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-96"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-150"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-200"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-300"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-pages-72"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-pages-96"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-pages-150"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-pages-200"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "editorTab.context"
 command = "export-png-pages-300"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-pdf"
 submenu = "Markdown Export"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-docx"
 submenu = "Markdown Export"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-html"
 submenu = "Markdown Export"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-settings"
 submenu = "Markdown Export"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-72"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-96"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-150"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-200"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-300"
 submenu = "Export PNG Long Image"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-pages-72"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-pages-96"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-pages-150"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-pages-200"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
 
 [[contributes.menus]]
 menu = "projectView.context"
 command = "export-png-pages-300"
 submenu = "Export PNG Pages"
+when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md || resourceExtname == .Md || resourceExtname == .mD || resourceExtname == .MD || resourceExtname == .markdown || resourceExtname == .Markdown || resourceExtname == .MARKDOWN)"
