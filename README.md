@@ -1,26 +1,34 @@
 # Markdown Exporter for OpenIDEA
 
-**作者：TreeDeep <shushen@treedeep.cn>**  
-**官网：https://treedeep.cn**  
-**插件 ID：treedeep.mdgo**  
-**版本：0.2.1 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
+[English](README.md) · [简体中文](README.zh-CN.md)
 
-**源码：** https://github.com/treedeepc/openidea-markdown-exporter  
-**许可：** MIT（原创源码）；字体和第三方组件保留各自授权，详见 [NOTICE.md](NOTICE.md)。
+**Author: TreeDeep <shushen@treedeep.cn>**
 
-PDF、PNG、Word 以原 md2other 的实际实现为功能基准，使用共享的富文本模型。转换在本机进行，不需要 Chrome、Pandoc、Office、Java 或在线转换服务。Python 3 仅用于经过 IDE 授权的二进制原子写入。
+**Website: https://treedeep.cn**
 
-## 使用
+**Plugin ID: treedeep.mdgo**
 
-在 Markdown **源码编辑区**中右键，或在编辑器页签／项目树中右键单个 `.md`、`.markdown` 文件：
+**Version: 0.2.2 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
 
-- **导出 Markdown**：PDF、Word DOCX、HTML，以及导出设置。
-- **导出 PNG 长图**：直接选择 72、96、150、200 或 300 DPI。
-- **导出 PNG 分页**：直接选择 72、96、150、200 或 300 DPI。
+**Source:** https://github.com/treedeepc/openidea-markdown-exporter
 
-OpenIDEA 0.1.59 的 Markdown 预览正文未提供插件右键扩展点。预览时可在该文件的页签／项目树中右键，或切回源码编辑区使用以上菜单。源码编辑区按当前编辑器确定文件，页签和项目树按右键目标确定文件；无效目标不会改为导出其它活动文件。
+**License:** MIT for original source code; fonts and third-party components retain their own licenses. See [NOTICE.md](NOTICE.md).
 
-格式与清晰度通过原生菜单选择，不使用搜索输入框，也不弹出导出目录输入框。所有输出默认位于当前 Markdown 文件目录：
+Export Markdown as **PDF with a navigable outline (hierarchical heading bookmarks)**, **PNG long images or separate pages**, **editable Word documents with an automatic table of contents**, or offline HTML. The plugin description, release notes, native export menus, and settings labels follow the IDE language, with English and Simplified Chinese supported.
+
+PDF, PNG, and Word use a shared rich-text model based on the actual behavior of the original md2other implementation. Conversion runs locally and requires no Chrome, Pandoc, Office, Java, or online conversion service. Python 3 is used only for IDE-authorized atomic writes of binary files.
+
+## Usage
+
+Right-click in the Markdown **source editor**, or right-click a single `.md` or `.markdown` file in an editor tab or the project tree:
+
+- **Markdown Export**: PDF, Word DOCX, HTML, and export settings.
+- **Export PNG Long Image**: directly select 72, 96, 150, 200, or 300 DPI.
+- **Export PNG Pages**: directly select 72, 96, 150, 200, or 300 DPI.
+
+The Markdown preview body in OpenIDEA 0.1.59 does not expose a plugin context-menu extension point. While previewing, right-click the file's tab or project-tree entry, or switch to the source editor. The source-editor menu uses the current editor; tab and project-tree menus use the file you right-clicked. An invalid target never falls back to exporting another active file.
+
+Choose the format and resolution in native menus. No format-search field or output-folder prompt is needed. All exports are saved beside the Markdown source by default:
 
     docs/readme.md
     docs/readme.pdf
@@ -30,60 +38,62 @@ OpenIDEA 0.1.59 的 Markdown 预览正文未提供插件右键扩展点。预览
     docs/readme.docx
     docs/readme.html
 
-同名文件存在时先确认覆盖。编辑器中尚未保存的内容会用于导出。分页图片采用当前目录中的编号文件，以遵循本插件的默认导出目录要求。
+Existing files require overwrite confirmation. Unsaved editor content is included in the export. Paginated images use numbered files in the source folder.
 
-“导出设置”中可调整默认 PNG 清晰度（默认 150 DPI）及“目录／书签”（默认开启）。命令搜索中的默认 PNG 命令使用该设置，右键菜单的 DPI 选项始终使用所选数值。
+**Export Settings** lets you adjust the default PNG resolution (150 DPI) and **Table of contents / bookmarks** (enabled by default). The default PNG commands in command search use this setting; a DPI-specific context-menu action always uses its selected value.
 
-## PDF、PNG、Word 的内容能力
+## Content supported in PDF, PNG, and Word
 
-- 标题、段落、中文与英文混排、粗体、斜体、粗斜体、删除线、行内代码、换行及链接。
-- 多层有序／无序列表、有序列表起始编号、任务项、嵌套引用与分隔线。
-- 真实表格单元格、对齐、表头、边框、斑马纹，以及原 Flexmark 表格的多行表头、跨列、表格标题和额外数据列。
-- Kotlin、Java、JSON、shell 的离线代码高亮；未知语言保留原文。
-- 本地及 data URI 图片；经过 IDE 授权的 HTTP(S) 图片。缺失或失败图片显示占位提示，其他内容继续导出。
-- 原始 HTML 作为文字显示；独立 HTML 水平线与代码围栏中的文本分别处理，不执行 Markdown 中的脚本。
+- Headings, paragraphs, mixed Chinese and English text, bold, italic, bold italic, strikethrough, inline code, line breaks, and links.
+- Nested ordered and unordered lists, custom ordered-list start numbers, task items, nested block quotes, and horizontal rules.
+- Real table cells, alignment, headers, borders, alternating row colors, and the original Flexmark table features: multiple header rows, column spans, captions, and additional data columns.
+- Offline syntax highlighting for Kotlin, Java, JSON, and shell; unknown languages retain their source text.
+- Local and data-URI images, plus HTTP(S) images authorized by the IDE. Missing or failed images show a visible placeholder while the rest of the document still exports.
+- Raw HTML is displayed as text. Standalone HTML horizontal rules and text inside fenced code blocks are handled separately; Markdown scripts are never executed.
 
-### PDF
+### PDF: navigable contents through heading bookmarks
 
-A4、18 mm 页边距、内置完整中文常规与粗体字体。文字保持可搜索、选择和复制；字体按实际使用字形子集化。标题生成层级书签并定位至对应页面和坐标，支持链接。分页尽量避免标题与首段分离，表格跨页重复表头。
+A4 pages with 18 mm margins and bundled Chinese regular and bold fonts. Text remains searchable, selectable, and copyable; embedded fonts are subset to the glyphs actually used. Headings produce a hierarchical outline that links to the corresponding page and position. This is the PDF reader's sidebar navigation, not an additional contents page in the document body. Links are supported, layout tries to keep headings with the following paragraph, and tables repeat their headers across pages.
 
-### PNG
+### PNG: long images and paginated export
 
-使用与 PDF 相同的富文本排版。分页模式输出 A4 图片；长图按实际内容连续排版，不拼接带上下页边距的 A4 截图。五档 DPI 均可直接选择；图片记录物理清晰度信息。采用分段绘制和编码，避免为整张长图分配大画布。
+Uses the same rich-text layout as PDF. **Paginated export** produces separate A4 images; **long-image export** lays content out continuously without stitching together A4 screenshots with top and bottom margins. All five DPI levels are available directly, and images include physical-resolution metadata. Rendering and encoding use bounded bands to avoid allocating one huge canvas for the entire long image.
 
-### Word
+### Word: editable documents with an automatic table of contents
 
-输出结构化 DOCX，段落、文字、表格与链接可编辑。支持标题导航、自动目录域、打开文档时更新目录、重复表头、跨列单元格、代码颜色及内嵌图片。字体由 Word 按系统可用字体与文档备用名称匹配。
+Creates structured DOCX files with editable paragraphs, text, tables, and links. Supports heading navigation, an automatic table-of-contents field for heading levels 1–3, repeated table headers, column spans, code colors, and embedded images. The file requests a field update when opened. If Word does not populate the contents and page numbers automatically, update the table of contents in Word. Fonts are selected from the system fonts and fallback names recorded in the document.
 
-SVG 与原 md2other 的支持范围一致：**Word 保留 SVG 矢量资源；PDF、PNG 不栅格化 SVG，会在原位置显示提示**。原版也没有数学公式或 Mermaid 渲染功能。
+The **Table of contents / bookmarks** setting controls PDF heading bookmarks and the Word table of contents.
 
-## 图片和权限
+SVG support matches the original md2other: **Word retains SVG vector resources; PDF and PNG do not rasterize SVG and display a placeholder at its position.** The original implementation also does not render mathematical formulas or Mermaid diagrams.
 
-必需权限为 project.read、editor.read、project.write、process:python3。项目需受信任，并安装可由 IDE 批准的 Python 3。二进制写入使用固定脚本、无 Shell、无网络，检查目标仍在当前项目内，拒绝覆盖符号链接并以临时文件原子替换。
+## Images and permissions
 
-网络图片权限为可选。HTTPS 图片由 IDE 按主机请求授权；普通外网 HTTP 图片需在“允许的 HTTP 图片主机”中明确填写主机并授予相应权限。项目外图片和未批准的网络地址仍遵守 IDE 边界；没有授权时使用可见占位提示。插件不会通过 Python 绕过这些权限。
+Required permissions are `project.read`, `editor.read`, `project.write`, and `process:python3`. The project must be trusted, and an IDE-approved Python 3 runtime must be installed. Binary writes use a fixed script with no shell or network access. The helper verifies that the destination is still inside the current project, refuses to overwrite symbolic links, and atomically replaces the file through a temporary file.
 
-图片路径支持相对路径、项目内绝对路径、file URI、UTF-8 百分号编码、空格与加号。网络图片最多四路，单图传输 10 秒、批次传输 30 秒；等待用户域名授权不计入传输时间。每张原图最多 15 MiB，累计资源最多 32 MiB；栅格资源另有尺寸和解码内存保护。
+Network-image permissions are optional. For HTTPS images, the IDE asks for authorization per host. Unencrypted external HTTP images require an exact host in **Allowed HTTP image host** and the corresponding permission. Images outside the project and unapproved network addresses remain subject to IDE boundaries; a visible placeholder is used when permission is unavailable. The plugin does not bypass these permissions through Python.
 
-OpenIDEA 的 Wasm 运行内存有限。长图最多 30,000 像素高；单个二进制导出文件最多 32 MiB，单批 PNG 压缩结果最多 64 MiB。触及保护上限会明确提示降低 DPI、缩小图片或拆分文档。HTML 使用 IDE 文本写入 API，单文件上限为 16 MiB。
+Image paths support relative paths, absolute paths within the project, file URIs, UTF-8 percent encoding, spaces, and plus signs. Network downloads use at most four concurrent requests, a 10-second transfer limit per image, and a 30-second transfer limit per batch; time spent waiting for host authorization is excluded. Original images are limited to 15 MiB each and resources to 32 MiB in total. Raster images also have dimension and decoded-memory safeguards.
 
-## 构建与验证
+The OpenIDEA Wasm runtime has limited memory. Long images are capped at 30,000 pixels in height; a single binary export at 32 MiB; and the compressed output of a PNG batch at 64 MiB. If a limit is reached, the plugin asks you to lower the DPI, reduce image size, or split the document. HTML uses the IDE text-write API and is limited to 16 MiB per file.
 
-要求 Rust、wasm32-wasip2 目标，以及与 OpenIDEA 0.1.59 相符的 openidea-plugin 工具。
+## Build and validation
+
+Requires Rust, the `wasm32-wasip2` target, and an `openidea-plugin` tool compatible with OpenIDEA 0.1.59.
 
     cargo fmt --all --check
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.1.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.2.oiplugin
 
-开发目录仍可通过 openidea-plugin link 注册，然后在 IDE 的插件设置中重新扫描／重载。无签名包用于本地安装；独立签名包需要市场索引已登记 treedeep 的发布者公钥。
+Development directories can be registered with `openidea-plugin link`, followed by a rescan/reload in the IDE plugin settings. Unsigned packages support local installation. Standalone signed packages require the market index to contain the registered `treedeep` publisher public key.
 
-examples/parity_export.rs 和 tests/fixtures 提供真实文件生成与结构验证；验证报告区分原生渲染、官方 Wasm 运行时执行及 IDE 界面操作。安装包不包含测试、样例、构建缓存、原 Kotlin 项目、Java 运行时或 Rust 源码。
+`examples/parity_export.rs` and `tests/fixtures` provide real-file generation and structural verification. Validation reports distinguish native rendering, execution in the official Wasm runtime, and IDE UI interaction. Packages do not include tests, examples, build caches, the original Kotlin project, a Java runtime, or Rust source.
 
-图标沿用原 md2other 的明暗主题资源。内置 Noto Sans SC 常规、粗体均以无损 Brotli 压缩保存，保留完整字形；字体许可证见下方随包附带文本。
+The light and dark icons come from the original md2other resources. Bundled Noto Sans SC regular and bold fonts are stored with lossless Brotli compression and preserve the full glyph set. Their license is included below.
 
-## Noto Sans SC 字体许可证
+## Noto Sans SC font license
 
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 
@@ -105,7 +115,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded, 
+fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
@@ -180,7 +190,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-## printpdf MIT 许可证
+## printpdf MIT license
 
 MIT License
 
@@ -205,10 +215,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## 正式发布
+## Release information
 
-官方社区仓库只允许不含点的发布者 ID；首次发行使用 `treedeep.mdgo`（publisher 为 `treedeep`），不是开发阶段使用的 `cn.treedeep.mdgo`。这会被 OpenIDEA 识别为一个新的插件 ID。
+The official community repository requires publisher IDs without dots. The first community release uses `treedeep.mdgo` (publisher `treedeep`) rather than the development ID `cn.treedeep.mdgo`. OpenIDEA treats these as different plugin IDs.
 
-GitHub Release： https://github.com/treedeepc/openidea-markdown-exporter/releases/tag/v0.2.0
+Initial community release: https://github.com/treedeepc/openidea-markdown-exporter/releases/tag/v0.2.0
 
-官方社区登记见 https://github.com/l0ng-ai/openidea-plugins 。**`process:python3` 是高风险权限**，IDE 会要求用户明确授权；本插件仅在受信任项目内使用固定脚本原子写入二进制文件，脚本不通过 Shell 运行或获取网络内容。
+Community registration: https://github.com/l0ng-ai/openidea-plugins. **`process:python3` is a high-risk permission** that requires explicit IDE authorization. This plugin uses it only for atomic binary-file writes through a fixed script in a trusted project; the script does not use a shell or fetch network content.

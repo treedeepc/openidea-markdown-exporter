@@ -1,8 +1,9 @@
 id = "treedeep.mdgo"
 name = "Markdown Exporter"
-version = "0.2.1"
+version = "0.2.2"
+description-file = "README.md"
 change-notes-file = "CHANGELOG.md"
-description = "Export Markdown as PDF, PNG, editable Word, or offline HTML to the source folder."
+description = "Export Markdown as PDF with outline navigation, PNG long images or pages, editable Word with a table of contents, or offline HTML."
 authors = ["TreeDeep <shushen@treedeep.cn>"]
 homepage = "https://treedeep.cn"
 categories = ["tools"]

@@ -1,42 +1,51 @@
+# 0.2.2 · 2026-12-14
+
+## English and Simplified Chinese
+
+- The plugin description and complete release-note history now follow the IDE language, with English as the default and a matching Simplified Chinese version.
+- Keep English source labels and complete Simplified Chinese translations for native export menus, command titles, settings, and permission descriptions.
+- Clarify the existing export modes: PNG long images or separate pages, PDF contents navigation through hierarchical heading bookmarks, and editable Word documents with an automatic table of contents.
+- Explain that PDF navigation appears in the reader's outline/sidebar, while Word uses a table-of-contents field that may need updating in Word to display page numbers. Export behavior is unchanged.
+
 # 0.2.1 · 2026-12-11
 
-## 右键目标与导出上下文
+## Context-menu targets and export context
 
-- 编辑器页签和项目树仅在单选 Markdown 文件时显示导出菜单；目录、多选及其它文件不再出现这些操作。
-- 修复明确指定非 Markdown 文件时，错误退回另一活动 Markdown 文件的问题。无效目标直接提示错误，避免导出错文件。
-- 保留 Markdown 源码正文的格式、清晰度菜单及未保存内容导出；补充 OpenIDEA 0.1.59 预览正文与源码编辑区的菜单区别。
+- Show export menus in editor tabs and the project tree only when a single Markdown file is selected; hide them for directories, multiple selections, and other file types.
+- Fix an explicit non-Markdown file target incorrectly falling back to another active Markdown file. Invalid targets now report an error directly to avoid exporting the wrong file.
+- Preserve format and resolution menus in the Markdown source editor and export of unsaved content. Document the difference between preview-body and source-editor menus in OpenIDEA 0.1.59.
 
 # 0.2.0 · 2026-12-10
 
-本次更新以原 md2other 为基准，补齐 PDF、PNG、Word 的文档结构、排版与导出选项。
+This release uses the original md2other implementation as its baseline and completes the document structure, layout, and export options for PDF, PNG, and Word.
 
-- 正式社区发行采用插件 ID `treedeep.mdgo`、发布者 `treedeep`，以符合社区发布者 ID 命名规则。早期开发链接 `cn.treedeep.mdgo` 需卸载后重新链接，不会原地更新。
+- The community release uses plugin ID `treedeep.mdgo` and publisher `treedeep` to satisfy community publisher-ID rules. Early development links using `cn.treedeep.mdgo` must be removed and linked again; they do not update in place.
 
-## 导出体验
+## Export workflow
 
-- PDF、PNG、Word 和 HTML 默认保存到当前 Markdown 文件所在目录，沿用文件名。
-- 使用右键菜单直接选择格式，移除格式搜索输入和导出目录输入。
-- 导出编辑器中尚未保存的内容；同名文件存在时确认覆盖。
-- 长图和分页图片均支持 **72、96、150、200、300 DPI**，默认 **150 DPI**，可在设置中调整默认值。
+- Save PDF, PNG, Word, and HTML beside the current Markdown source by default, using the same base filename.
+- Choose the format directly from context menus; remove format-search and output-folder inputs.
+- Export unsaved editor content and ask for confirmation before overwriting existing files.
+- Both long images and paginated images support **72, 96, 150, 200, and 300 DPI**. The default is **150 DPI** and can be adjusted in settings.
 
-## PDF 与 PNG
+## PDF and PNG
 
-- 补齐中文、粗体、斜体、删除线、行内代码、链接、嵌套列表、任务项和引用。
-- 支持表格对齐、跨列、多行表头、跨页重复表头和表格标题。
-- 支持 Kotlin、Java、JSON、Shell 代码高亮及本地、data URI、经授权的网络图片。
-- PDF 保留可搜索、选择和复制的文字，支持标题层级书签。
-- PNG 长图按内容连续排版；分页模式按 A4 输出编号图片。
-- 修复中文字体映射、图片加载和二进制文件写入问题；缺失图片保留可见提示，其他内容继续导出。
+- Add Chinese text, bold, italic, strikethrough, inline code, links, nested lists, task items, and block quotes.
+- Support table alignment, column spans, multiple header rows, repeated headers across pages, and table captions.
+- Support Kotlin, Java, JSON, and shell syntax highlighting, plus local, data-URI, and authorized network images.
+- Preserve searchable, selectable, and copyable PDF text, with hierarchical heading bookmarks.
+- Lay out PNG long images continuously; paginated mode writes numbered A4 images.
+- Fix Chinese font mapping, image loading, and binary-file writing. Missing images retain visible placeholders while the rest of the content still exports.
 
 ## Word
 
-- 输出可编辑的段落、文字、表格、链接和内嵌图片。
-- 支持标题导航、自动目录域、列表起始编号、重复表头、跨列单元格及代码颜色。
-- 保留 SVG 矢量图片；PDF、PNG 中的 SVG 以提示占位。
+- Create editable paragraphs, text, tables, links, and embedded images.
+- Support heading navigation, an automatic table-of-contents field, ordered-list start numbers, repeated table headers, column spans, and code colors.
+- Retain SVG vector images; PDF and PNG display an SVG placeholder.
 
-## 插件信息与安装包
+## Plugin information and package
 
-- 使用原 md2other 的明暗主题图标。
-- 邮箱 **shushen@treedeep.cn**
-- 官网 **https://treedeep.cn**。
-- 兼容 OpenIDEA 0.1.59 / 插件 API 1.22。
+- Use the original md2other light and dark theme icons.
+- Email: **shushen@treedeep.cn**.
+- Website: **https://treedeep.cn**.
+- Compatible with OpenIDEA 0.1.59 / plugin API 1.22.

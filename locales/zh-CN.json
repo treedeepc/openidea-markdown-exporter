@@ -3,7 +3,7 @@
   "Markdown Export": "导出 Markdown",
   "Export PNG Long Image": "导出 PNG 长图",
   "Export PNG Pages": "导出 PNG 分页",
-  "Export Markdown as PDF, PNG, editable Word, or offline HTML to the source folder.": "将 Markdown 导出为 PDF、PNG、可编辑 Word 或离线 HTML，默认保存到源文件目录。",
+  "Export Markdown as PDF with outline navigation, PNG long images or pages, editable Word with a table of contents, or offline HTML.": "将 Markdown 导出为带目录导航的 PDF、长图或分页 PNG、带自动目录的可编辑 Word，或离线 HTML。",
   "Markdown Exporter: PDF": "PDF",
   "Markdown Exporter: PNG Long Image": "PNG 长图（默认清晰度）",
   "Markdown Exporter: PNG Pages": "PNG 分页（默认清晰度）",
