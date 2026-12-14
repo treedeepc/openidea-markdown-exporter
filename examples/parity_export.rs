@@ -327,7 +327,7 @@ fn export_source(source: &Path, options: &Options) -> Result<String, String> {
     let pages = renderers::layout(&blocks, &resolved.images, false)?;
     warnings.extend(pages.warnings.clone());
     let expected_pages = pages.pages.len();
-    let bytes = renderers::render_pdf(&pages, stem, options.navigation)?;
+    let bytes = renderers::render_pdf(&pages, stem, options.navigation, true)?;
     let pdf = printpdf::lopdf::Document::load_mem(&bytes).map_err(io_error)?;
     let pdf_pages = pdf.get_pages().len();
     if pdf_pages != expected_pages {

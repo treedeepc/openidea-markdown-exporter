@@ -908,6 +908,9 @@ impl HostApi for HarnessHost {
     fn setting(&self, root: Option<&Path>, key: &str) -> Option<String> {
         match key {
             "includeNavigation" => Some("true".into()),
+            "pdfPageNumbers" => {
+                (*self.pdf_page_numbers.lock().unwrap()).map(|enabled| enabled.to_string())
+            }
             "pngDpi" => Some("\"150\"".into()),
             _ => None,
         }

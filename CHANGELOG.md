@@ -1,3 +1,11 @@
+# 0.2.4 · 2026-12-14
+
+## PDF page numbers
+
+- Add the PDF page numbers setting, enabled by default, with English and Simplified Chinese labels. Turn it off to omit page footers.
+- Center current page / actual total in the existing bottom margin: 1/10 through 10/10, or 1/1 for a single-page or empty document.
+- Preserve body pagination, searchable Chinese text, heading bookmarks, and PNG, Word, and HTML output.
+
 # 0.2.3 · 2026-12-14
 
 ## Windows binary exports

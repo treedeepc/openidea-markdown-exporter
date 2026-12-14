@@ -19,6 +19,12 @@
       "description": "Include nested PDF bookmarks and an automatic Word table of contents.",
       "default": true
     },
+    "pdfPageNumbers": {
+      "type": "boolean",
+      "title": "PDF page numbers",
+      "description": "Show current page / total pages at the bottom center of each PDF page (for example, 1/10).",
+      "default": true
+    },
     "httpImageHost": {
       "type": "string",
       "title": "Allowed HTTP image host",

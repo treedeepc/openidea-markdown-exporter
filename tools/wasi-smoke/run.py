@@ -31,8 +31,8 @@ def main():
     p.add_argument("--harness-exe", type=Path, help="Reuse an already built matching harness without compiling")
     p.add_argument("--online", action="store_true", help="Allow Cargo to fetch missing official dependencies")
     args = p.parse_args()
-    if os.name == "nt" and importlib.util.find_spec("pypdf") is None:
-        p.error("Windows artifact verification needs pypdf in this development Python environment; the installed plugin itself does not need Python")
+    if os.name == "nt" and any(importlib.util.find_spec(name) is None for name in ("pypdf", "pypdfium2", "PIL")):
+        p.error("Windows artifact verification needs pypdf, pypdfium2 and Pillow in this development Python environment; the installed plugin itself does not need Python")
     sdk = args.sdk_root
     if sdk is None:
         candidates = sorted((Path.home()/".cargo/git/checkouts").glob(f"openidea-*/{REVISION}"))
@@ -53,7 +53,7 @@ def main():
     (work/"component").mkdir()
     snapshot = work/"component/plugin.wasm"
     snapshot.write_bytes(payload)
-    for name in ("src/main.rs","src/host_impl.rs","inspect-pdf.swift","verify-artifacts.py"):
+    for name in ("src/main.rs","src/host_impl.rs","inspect-pdf.swift","verify-artifacts.py","verify-pdf-page-numbers.py"):
         shutil.copyfile(HERE/name,work/name)
     source = (PROJECT/"src/writer.rs").read_text(encoding="utf-8")
     for constant, filename in [

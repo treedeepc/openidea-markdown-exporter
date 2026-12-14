@@ -1,2 +1,4 @@
 # Development-only independent PDF verification; not a plugin runtime dependency.
 pypdf==7.3.1
+pypdfium2==5.15.2
+Pillow==13.0.0

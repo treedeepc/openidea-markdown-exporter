@@ -8,7 +8,7 @@
 
 **插件 ID：treedeep.mdgo**
 
-**版本：0.2.3 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
+**版本：0.2.4 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
 
 **源码：** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -40,7 +40,7 @@ OpenIDEA 0.1.59 的 Markdown 预览正文未提供插件右键扩展点。预览
 
 同名文件存在时先确认覆盖。编辑器中尚未保存的内容会用于导出。分页图片采用当前目录中的编号文件，以遵循本插件的默认导出目录要求。
 
-“导出设置”中可调整默认 PNG 清晰度（默认 150 DPI）及“目录／书签”（默认开启）。命令搜索中的默认 PNG 命令使用该设置，右键菜单的 DPI 选项始终使用所选数值。
+“导出设置”中可调整默认 PNG 清晰度（默认 150 DPI）、“目录／书签”和“PDF 页码”（后两项默认开启）。命令搜索中的默认 PNG 命令使用该设置，右键菜单的 DPI 选项始终使用所选数值。
 
 ## PDF、PNG、Word 的内容能力
 
@@ -54,6 +54,8 @@ OpenIDEA 0.1.59 的 Markdown 预览正文未提供插件右键扩展点。预览
 ### PDF：层级标题书签目录导航
 
 A4、18 mm 页边距、内置完整中文常规与粗体字体。文字保持可搜索、选择和复制；字体按实际使用字形子集化。标题生成层级书签并定位至对应页面和坐标。目录导航位于 PDF 阅读器侧栏，不额外插入正文目录页。支持链接。分页尽量避免标题与首段分离，表格跨页重复表头。
+
+“PDF 页码”在每页底部原有留白中居中显示“当前页／实际总页数”，例如 **1/10**、**2/10**，直至 **10/10**；单页和空文档显示 **1/1**。关闭该设置即可不生成页脚。该选项仅用于 PDF，与标题书签独立，不改变正文分页，也不影响 PNG、Word 和 HTML 输出。
 
 ### PNG：长图与分页导出
 
@@ -87,7 +89,7 @@ OpenIDEA 的 Wasm 运行内存有限。长图最多 30,000 像素高；单个二
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.3.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.4.oiplugin
 
 开发目录仍可通过 openidea-plugin link 注册，然后在 IDE 的插件设置中重新扫描／重载。无签名包用于本地安装；独立签名包需要市场索引已登记 treedeep 的发布者公钥。
 

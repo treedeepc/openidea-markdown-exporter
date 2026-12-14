@@ -7,9 +7,10 @@ or configure the installed IDE. These files are not included in the plugin packa
 ## Prerequisites and command
 
 Use the existing official SDK checkout, Rust/Cargo, and a Python 3.11+ interpreter
-for this development runner. On Windows, install the pinned pypdf development
-requirement from `requirements-windows.txt` in that test environment; it independently
-checks PDF text, table rows, and the nested outline. Build the plugin before this test. The Windows
+for this development runner. On Windows, install the pinned pypdf, pypdfium2,
+and Pillow development requirements from `requirements-windows.txt` in that test
+environment. They independently check PDF text, outlines, footer positions, and
+actual PDF rasterization; none is a plugin runtime dependency. Build the plugin before this test. The Windows
 plugin itself does not require Python; the isolated host invokes the operating
 system's PowerShell with the production fixed script. On macOS, the additional
 artifact checks use /usr/bin/python3, Pillow, qpdf, and Apple Swift/PDFKit.
@@ -59,7 +60,11 @@ The same runtime instance sequentially exports a Chinese Markdown fixture with
 styles, lists, tasks, code, a local PNG, long tables, multiple header rows, merged
 cells, extra cells, a caption, and an end-of-document marker:
 
-- PDF with bookmarks.
+- PDF with bookmarks and default page numbers.
+- Naturally paginated 10-page PDFs with page numbers on and off, one-page text,
+  and empty documents with both settings. The footer must read 1/N through N/N.
+- The same PNG, Word, and HTML input with the PDF setting disabled; PNG/HTML
+  bytes and every DOCX package member must remain unchanged.
 - Continuous PNG at 72 and 300 DPI.
 - A4 page PNGs at 150 DPI, producing multiple pages.
 - Editable DOCX with TOC, repeated table headers, a PNG, and a native SVG.
@@ -71,6 +76,13 @@ and nonwhite content; Python also checks every PNG chunk CRC. The native lopdf
 parser reads PDF page contents, text drawing operations, and heading bookmarks.
 On Windows, pypdf independently verifies the exact end marker, all 55 Chinese
 table rows, and the two-level outline; its version and the PDF SHA-256 are recorded.
+`verify-pdf-page-numbers.py` also checks each footer's text matrix and Helvetica
+advance widths, and obtains actual glyph bounding boxes from PDFium. Every page
+is rasterized: the bottom margin contains text only when numbering is enabled.
+First/last-page PNG previews are saved under `previews/`. The on/off 10-page
+fixtures must retain identical body content streams and all 300 Chinese paragraphs,
+including the source CJK/radical aliases. Results are saved in
+`pdf-page-number-verification.json` with parser versions and PDF hashes.
 On macOS, Pillow, qpdf, and PDFKit provide additional independent image/PDF checks,
 including Chinese text and the final marker. Python's ZIP and
 XML parsers validate DOCX parts, hyperlinks, TOC, table metadata, text preservation,

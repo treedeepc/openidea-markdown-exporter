@@ -27,7 +27,7 @@ for path in sorted(root.glob('*.png')):
         chunks.append(kind.decode('ascii'))
         pos += size+12
     assert pos==len(payload) and chunks[-1]=='IEND'
-    expected=72 if path.name=='long72.png' else 300 if path.name=='long300.png' else 150
+    expected=72 if path.name.startswith('long72') else 300 if path.name=='long300.png' else 150
     if os.name == 'nt':
         decoded = native_outputs[path.name]
         assert decoded['full_decode'] and decoded['nonwhite_content'], decoded
@@ -43,7 +43,7 @@ for path in sorted(root.glob('*.png')):
             assert im.mode=='RGB' and im.width > 500 and im.height > 500
             assert ImageChops.difference(im,Image.new('RGB',im.size,'white')).getbbox()
             dpi=im.info.get('dpi')
-            expected=72 if path.name=='long72.png' else 300 if path.name=='long300.png' else 150
+            expected=72 if path.name.startswith('long72') else 300 if path.name=='long300.png' else 150
             assert dpi and all(abs(d-expected)<0.02 for d in dpi), (path.name,dpi)
             checks[path.name]={'kind':'PNG','bytes':len(payload),'size':im.size,'dpi':dpi,'crc_all_chunks':True,'full_decode':True,'nonwhite_content':True}
 
@@ -118,6 +118,15 @@ else:
     pdf=subprocess.run([str(Path(__file__).with_name('inspect-pdf')),str(root/'rich.pdf')],capture_output=True,text=True)
     assert pdf.returncode==0,pdf.stdout+pdf.stderr
     checks['rich.pdf']={'kind':'PDF','qpdf_check':True,**json.loads(pdf.stdout)}
+assert (root/'long72.png').read_bytes() == (root/'long72-off.png').read_bytes(), 'PDF setting changed PNG output'
+assert (root/'html.html').read_bytes() == (root/'html-off.html').read_bytes(), 'PDF setting changed HTML output'
+with zipfile.ZipFile(root/'word.docx') as enabled, zipfile.ZipFile(root/'word-off.docx') as disabled:
+    assert set(enabled.namelist()) == set(disabled.namelist())
+    assert all(enabled.read(name) == disabled.read(name) for name in enabled.namelist()), 'PDF setting changed Word content'
+checks['pdf_setting_does_not_change_other_formats'] = {'png_bytes': True, 'html_bytes': True, 'docx_contents': True}
+if os.name == 'nt':
+    subprocess.run([sys.executable, str(Path(__file__).with_name('verify-pdf-page-numbers.py')), str(root)], check=True)
+    checks['pdf_page_numbers'] = json.loads((root/'pdf-page-number-verification.json').read_text(encoding='utf-8'))
 component = root/'input-plugin.wasm'
 if not component.exists(): component = Path(report['component'])
 checks['component_sha256']=hashlib.sha256(component.read_bytes()).hexdigest()
@@ -126,7 +135,7 @@ if (root/'component-input.json').exists():
 result={'status':'PASS','not_ui_acceptance':True,
         'verifier_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         'artifact_sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest()
-                           for p in root.iterdir() if p.suffix in ('.pdf','.docx','.png') and p.name != 'pixel.png'},
+                           for p in root.iterdir() if p.suffix in ('.pdf','.docx','.png','.html') and p.name != 'pixel.png'},
         'independent_artifact_checks':checks}
 (root/'artifact-verification.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 print(json.dumps(result,ensure_ascii=False,indent=2))

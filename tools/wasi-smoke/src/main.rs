@@ -21,6 +21,7 @@ struct HarnessHost {
     confirms: AtomicU64,
     tasks: AtomicU64,
     notices: Mutex<Vec<String>>,
+    pdf_page_numbers: Mutex<Option<bool>>,
 }
 impl HarnessHost {
     fn guard(&self, path: &Path) -> Result<(), HostError> {
@@ -140,6 +141,7 @@ fn inspect_file(path: &Path, kind: &str) -> Result<serde_json::Value, String> {
         "pdf" => bytes.starts_with(b"%PDF-"),
         "docx" => bytes.starts_with(b"PK"),
         "png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "html" => std::str::from_utf8(&bytes).is_ok_and(|text| text.contains("<!DOCTYPE html>")),
         _ => false,
     };
     if !valid {
@@ -276,6 +278,34 @@ fn run() -> Result<(), String> {
         };
         std::fs::write(root.join(name), content).map_err(|e| e.to_string())?;
     }
+
+    let mut numbered_markdown = "# 十页页码验收\n\n".to_owned();
+    for index in 0..300 {
+        numbered_markdown.push_str(&format!(
+            "第 {index:03} 段：中文内容 一文网 ⼀⽂⽹ TOKEN-{index:03}\n\n"
+        ));
+    }
+    for (name, content) in [
+        ("numbers-ten.md", numbered_markdown.as_str()),
+        ("numbers-off.md", numbered_markdown.as_str()),
+        (
+            "numbers-single.md",
+            "# 单页页码\n\n单页中文 一文网 ⼀⽂⽹ SINGLE-END",
+        ),
+        ("numbers-empty.md", ""),
+        ("numbers-empty-off.md", ""),
+        ("long72-off.md", markdown.as_str()),
+        ("html.md", markdown.as_str()),
+        ("html-off.md", markdown.as_str()),
+    ] {
+        std::fs::write(root.join(name), content).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(
+        root.join("word-off.md"),
+        format!("{markdown}\n![SVG 图标](icon.svg)\n"),
+    )
+    .map_err(|e| e.to_string())?;
+
     let host = Arc::new(HarnessHost {
         root: root.clone(),
         package: wasm.parent().unwrap().parent().unwrap().to_path_buf(),
@@ -283,6 +313,7 @@ fn run() -> Result<(), String> {
         confirms: AtomicU64::new(0),
         tasks: AtomicU64::new(0),
         notices: Mutex::new(Vec::new()),
+        pdf_page_numbers: Mutex::new(None),
     });
     let limits = Limits::default();
     let engine = PluginEngine::new()?;
@@ -323,6 +354,7 @@ fn run() -> Result<(), String> {
         ("export-png-300", "long300.md", "long300.png", "png"),
         ("export-png-pages", "pages.md", "pages-001.png", "png"),
         ("export-docx", "word.md", "word.docx", "docx"),
+        ("export-html", "html.md", "html.html", "html"),
     ] {
         println!("Running {command} from {source}");
         let start = Instant::now();
@@ -349,6 +381,69 @@ fn run() -> Result<(), String> {
             }
         }
     }
+
+    let mut pdf_number_cases = Vec::new();
+    for (stem, setting, expected_pages) in [
+        ("numbers-ten", None, 10),
+        ("numbers-off", Some(false), 10),
+        ("numbers-single", Some(true), 1),
+        ("numbers-empty", None, 1),
+        ("numbers-empty-off", Some(false), 1),
+    ] {
+        *host.pdf_page_numbers.lock().unwrap() = setting;
+        let source = format!("{stem}.md");
+        let path = root.join(format!("{stem}.pdf"));
+        let start = Instant::now();
+        let result = runtime.run_command("export-pdf", None, invocation(&root, &source));
+        if !matches!(result, Ok(Some(_))) {
+            return Err(format!("PDF page-number fixture {stem} failed: {result:?}"));
+        }
+        let pdf = lopdf::Document::load(&path).map_err(|e| e.to_string())?;
+        let pages = pdf.get_pages();
+        if pages.len() != expected_pages {
+            return Err(format!(
+                "{stem}: actual PDF page count {} != {expected_pages}",
+                pages.len()
+            ));
+        }
+        let enabled = setting.unwrap_or(true);
+        for page in pages.values() {
+            if pdf
+                .get_page_fonts(*page)
+                .contains_key(b"MdgoPageNumber".as_slice())
+                != enabled
+            {
+                return Err(format!(
+                    "{stem}: PDF footer setting did not reach the actual component"
+                ));
+            }
+        }
+        let value = serde_json::json!({
+            "path":path, "status":"PASS", "setting":setting, "enabled":enabled,
+            "page_count":pages.len(), "elapsed_ms":start.elapsed().as_millis(),
+        });
+        println!("{value}");
+        pdf_number_cases.push(value);
+    }
+    // The same inputs exported with the PDF setting off must leave other
+    // formats unchanged. Their independent verifier compares actual bytes/XML.
+    *host.pdf_page_numbers.lock().unwrap() = Some(false);
+    for (command, source, target, kind) in [
+        ("export-png-72", "long72-off.md", "long72-off.png", "png"),
+        ("export-docx", "word-off.md", "word-off.docx", "docx"),
+        ("export-html", "html-off.md", "html-off.html", "html"),
+    ] {
+        let result = runtime.run_command(command, None, invocation(&root, source));
+        if !matches!(result, Ok(Some(_))) {
+            return Err(format!(
+                "{command} with PDF page numbers off failed: {result:?}"
+            ));
+        }
+        let output = inspect_file(&root.join(target), kind)?;
+        results.push(serde_json::json!({"command":command,"pdf_page_numbers":false,"status":"PASS","output":output}));
+    }
+    *host.pdf_page_numbers.lock().unwrap() = None;
+
     let page_files: Vec<_> = std::fs::read_dir(&root)
         .map_err(|e| e.to_string())?
         .filter_map(Result::ok)
@@ -389,7 +484,7 @@ fn run() -> Result<(), String> {
             host.confirms.load(Ordering::SeqCst)
         ));
     }
-    let report = serde_json::json!({"status":"PASS","component":wasm,"api":api,"compile_ms":compile_ms,"limits_enforced":{"memory_bytes":limits.memory_bytes,"fuel_per_call":limits.fuel,"background_fuel_multiplier":limits.background.as_millis()/limits.timeout.as_millis(),"timeout_seconds":limits.timeout.as_secs(),"background_seconds":limits.background.as_secs()},"page_files":page_files,"page_outputs":page_outputs,"results":results,"confirm_count":host.confirms.load(Ordering::SeqCst),"notices":host.notices.lock().unwrap().clone(),"not_ui_acceptance":true});
+    let report = serde_json::json!({"status":"PASS","component":wasm,"api":api,"compile_ms":compile_ms,"limits_enforced":{"memory_bytes":limits.memory_bytes,"fuel_per_call":limits.fuel,"background_fuel_multiplier":limits.background.as_millis()/limits.timeout.as_millis(),"timeout_seconds":limits.timeout.as_secs(),"background_seconds":limits.background.as_secs()},"page_files":page_files,"page_outputs":page_outputs,"pdf_number_cases":pdf_number_cases,"results":results,"confirm_count":host.confirms.load(Ordering::SeqCst),"notices":host.notices.lock().unwrap().clone(),"not_ui_acceptance":true});
     std::fs::write(
         root.join("report.json"),
         serde_json::to_vec_pretty(&report).unwrap(),

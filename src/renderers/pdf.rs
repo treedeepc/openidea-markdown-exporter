@@ -67,7 +67,12 @@ fn text(
     layer.end_text_section();
 }
 
-pub fn render_pdf(layout: &Layout<'_>, title: &str, bookmarks: bool) -> Result<Vec<u8>, String> {
+pub fn render_pdf(
+    layout: &Layout<'_>,
+    title: &str,
+    bookmarks: bool,
+    page_numbers: bool,
+) -> Result<Vec<u8>, String> {
     if layout.continuous {
         return Err("PDF 必须使用 A4 分页布局".into());
     }
@@ -240,12 +245,110 @@ pub fn render_pdf(layout: &Layout<'_>, title: &str, bookmarks: bool) -> Result<V
         catalog.remove(b"Outlines");
         catalog.set("PageMode", Object::Name(b"UseNone".to_vec()));
     }
+    if page_numbers {
+        add_page_numbers(&mut pdf, &page_ids)?;
+    }
     pdf.compress();
     let mut output = Vec::new();
     pdf.save_to(&mut output)
         .map_err(|error| format!("PDF 保存失败: {error}"))?;
     super::enforce_size(output)
 }
+
+// Helvetica's standard AFM advances in 1/1000 em: slash 278, digits 556.
+// Declare these same widths on the independent ASCII font, then measure every
+// label from them (1/10 and 10/10 have different widths).
+const PAGE_NUMBER_FONT: &str = "MdgoPageNumber";
+const PAGE_NUMBER_SIZE: f32 = 9.0;
+const PAGE_NUMBER_WIDTHS: [i64; 11] = [278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556];
+
+fn page_number_width(label: &str) -> f32 {
+    label
+        .bytes()
+        .map(|ch| PAGE_NUMBER_WIDTHS[(ch - b'/') as usize] as f32)
+        .sum::<f32>()
+        * PAGE_NUMBER_SIZE
+        / 1000.0
+}
+
+/// Append a separate PDF text stream only after the source CID/ToUnicode
+/// mapping is finished. The shared display list and embedded CJK fonts stay
+/// untouched; the final document page count also covers an empty document.
+fn add_page_numbers(pdf: &mut lopdf::Document, pages: &[ObjectId]) -> Result<(), String> {
+    let mut font = Dictionary::new();
+    font.set("Type", Object::Name(b"Font".to_vec()));
+    font.set("Subtype", Object::Name(b"Type1".to_vec()));
+    font.set("BaseFont", Object::Name(b"Helvetica".to_vec()));
+    font.set("Encoding", Object::Name(b"WinAnsiEncoding".to_vec()));
+    font.set("FirstChar", 47);
+    font.set("LastChar", 57);
+    font.set(
+        "Widths",
+        Object::Array(
+            PAGE_NUMBER_WIDTHS
+                .into_iter()
+                .map(Object::Integer)
+                .collect(),
+        ),
+    );
+    let font_id = pdf.add_object(font);
+    for (index, page_id) in pages.iter().enumerate() {
+        let page = pdf.get_dictionary(*page_id).map_err(|e| e.to_string())?;
+        let mut resources = dictionary(pdf, page.get(b"Resources").map_err(|e| e.to_string())?)?;
+        let mut fonts = match resources.get(b"Font") {
+            Ok(value) => dictionary(pdf, value)?,
+            Err(_) => Dictionary::new(), // A blank document has no body font.
+        };
+        if fonts.has(PAGE_NUMBER_FONT.as_bytes()) {
+            return Err("PDF 页码字体资源名称冲突".into());
+        }
+        fonts.set(PAGE_NUMBER_FONT, Object::Reference(font_id));
+        resources.set("Font", Object::Dictionary(fonts));
+        pdf.get_object_mut(*page_id)
+            .and_then(Object::as_dict_mut)
+            .map_err(|e| e.to_string())?
+            .set("Resources", Object::Dictionary(resources));
+
+        let label = format!("{}/{}", index + 1, pages.len());
+        let x = (WIDTH - page_number_width(&label)) / 2.0;
+        // Body content stops at MARGIN from the bottom. This 9 pt baseline is
+        // halfway through that existing 18 mm margin, without changing layout.
+        let y = super::layout::MARGIN / 2.0;
+        let content = lopdf::content::Content {
+            operations: vec![
+                Operation::new("q", vec![]),
+                Operation::new("BT", vec![]),
+                Operation::new(
+                    "Tf",
+                    vec![
+                        Object::Name(PAGE_NUMBER_FONT.as_bytes().to_vec()),
+                        PAGE_NUMBER_SIZE.into(),
+                    ],
+                ),
+                Operation::new("Tc", vec![0.into()]),
+                Operation::new("Tw", vec![0.into()]),
+                Operation::new("Tz", vec![100.into()]),
+                Operation::new("Tr", vec![0.into()]),
+                Operation::new("Ts", vec![0.into()]),
+                Operation::new("rg", vec![0.38f32.into(), 0.39f32.into(), 0.41f32.into()]),
+                Operation::new(
+                    "Tm",
+                    vec![1.into(), 0.into(), 0.into(), 1.into(), x.into(), y.into()],
+                ),
+                Operation::new(
+                    "Tj",
+                    vec![Object::String(label.into_bytes(), StringFormat::Literal)],
+                ),
+                Operation::new("ET", vec![]),
+                Operation::new("Q", vec![]),
+            ],
+        };
+        pdf.add_page_contents(*page_id, content.encode().map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Noto maps some CJK letters and Kangxi radicals to the same outline. A
 /// glyph-derived ToUnicode table loses which character the author actually used.
 /// Give each (subset glyph, source character) its own CID, retaining both aliases
@@ -329,6 +432,9 @@ fn preserve_source_unicode(
             content.encode().map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
+    }
+    if mappings.is_empty() {
+        return Ok(()); // An empty PDF page has no source font resources to remap.
     }
     let first_page = pdf
         .get_object(page_ids[0])
@@ -656,7 +762,14 @@ mod tests {
         let mut mappings = BTreeMap::new();
         for (name, value) in fonts.iter() {
             let font = dictionary(pdf, value).unwrap();
-            let cmap = font.get(b"ToUnicode").unwrap().as_reference().unwrap();
+            if name.as_slice() == PAGE_NUMBER_FONT.as_bytes() {
+                continue; // Only the independent ASCII footer has no source CMap.
+            }
+            let cmap = font
+                .get(b"ToUnicode")
+                .expect("every source font must retain its Unicode mapping")
+                .as_reference()
+                .unwrap();
             let stream = pdf.get_object(cmap).unwrap().as_stream().unwrap();
             let bytes = stream
                 .decompressed_content()
@@ -700,7 +813,13 @@ mod tests {
                 current = Some(operation.operands[0].as_name().unwrap().to_vec());
             }
             if operation.operator == "Tj" {
-                let mapping = &mappings[current.as_ref().unwrap()];
+                let name = current.as_ref().unwrap();
+                if name.as_slice() == PAGE_NUMBER_FONT.as_bytes() {
+                    continue;
+                }
+                let mapping = mappings
+                    .get(name)
+                    .expect("every source text operation must use a mapped font");
                 for glyph in operation.operands[0].as_str().unwrap().chunks_exact(2) {
                     let id = u16::from_be_bytes([glyph[0], glyph[1]]);
                     output.push_str(
@@ -713,6 +832,126 @@ mod tests {
         }
         output
     }
+
+    fn page_number(pdf: &lopdf::Document, page: ObjectId) -> Option<(String, f32, f32)> {
+        let content =
+            lopdf::content::Content::decode(&pdf.get_page_content(page).unwrap()).unwrap();
+        let mut footer = false;
+        let mut position = (0.0, 0.0);
+        for operation in content.operations {
+            match operation.operator.as_str() {
+                "Tf" => {
+                    footer =
+                        operation.operands[0].as_name().unwrap() == PAGE_NUMBER_FONT.as_bytes();
+                    if footer {
+                        assert_eq!(operation.operands[1].as_float().unwrap(), PAGE_NUMBER_SIZE);
+                    }
+                }
+                "Tm" if footer => {
+                    position = (
+                        operation.operands[4].as_float().unwrap(),
+                        operation.operands[5].as_float().unwrap(),
+                    );
+                }
+                "Tj" if footer => {
+                    return Some((
+                        String::from_utf8(operation.operands[0].as_str().unwrap().to_vec())
+                            .unwrap(),
+                        position.0,
+                        position.1,
+                    ));
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn pdf_page_numbers_cover_ten_actual_pages_and_keep_body_unchanged() {
+        let images = crate::images::ImageMap::new();
+        let mut markdown = "# 十页页码验收\n\n".to_owned();
+        for index in 0..300 {
+            markdown.push_str(&format!(
+                "第 {index:03} 段：中文内容 一文网 ⼀⽂⽹ TOKEN-{index:03}\n\n"
+            ));
+        }
+        let scene =
+            super::super::layout::layout(&crate::document::parse(&markdown), &images, false)
+                .unwrap();
+        assert_eq!(scene.pages.len(), 10);
+        let enabled =
+            lopdf::Document::load_mem(&render_pdf(&scene, "页码", true, true).unwrap()).unwrap();
+        let disabled =
+            lopdf::Document::load_mem(&render_pdf(&scene, "页码", true, false).unwrap()).unwrap();
+        let on_pages: Vec<_> = enabled.get_pages().into_values().collect();
+        let off_pages: Vec<_> = disabled.get_pages().into_values().collect();
+        assert_eq!(on_pages.len(), 10);
+        assert_eq!(on_pages.len(), off_pages.len());
+        for (index, (on, off)) in on_pages.iter().zip(&off_pages).enumerate() {
+            let (label, x, y) = page_number(&enabled, *on).expect("one footer on every page");
+            assert_eq!(label, format!("{}/10", index + 1));
+            assert!((x + page_number_width(&label) / 2.0 - WIDTH / 2.0).abs() < 0.001);
+            assert!((y - super::super::layout::MARGIN / 2.0).abs() < 0.001);
+            assert!(y - PAGE_NUMBER_SIZE * 0.25 > 0.0);
+            assert!(y + PAGE_NUMBER_SIZE < super::super::layout::MARGIN);
+            assert!(page_number(&disabled, *off).is_none());
+
+            // The additional page stream is the only content difference.
+            let on_streams = enabled.get_page_contents(*on);
+            let off_streams = disabled.get_page_contents(*off);
+            assert_eq!(on_streams.len(), off_streams.len() + 1);
+            let body = enabled
+                .get_object(on_streams[0])
+                .unwrap()
+                .as_stream()
+                .unwrap();
+            let bytes = body
+                .decompressed_content()
+                .unwrap_or_else(|_| body.content.clone());
+            assert_eq!(bytes, disabled.get_page_content(*off).unwrap());
+        }
+        assert_eq!(extract_cmap_text(&enabled), extract_cmap_text(&disabled));
+        assert!(extract_cmap_text(&enabled).contains("一文网 ⼀⽂⽹"));
+    }
+
+    #[test]
+    fn pdf_page_numbers_single_and_empty_documents_use_one_of_one() {
+        let images = crate::images::ImageMap::new();
+        for markdown in ["", "单页中文内容。"] {
+            let scene =
+                super::super::layout::layout(&crate::document::parse(markdown), &images, false)
+                    .unwrap();
+            for enabled in [true, false] {
+                let pdf =
+                    lopdf::Document::load_mem(&render_pdf(&scene, "单页", false, enabled).unwrap())
+                        .unwrap();
+                let pages = pdf.get_pages();
+                assert_eq!(pages.len(), 1);
+                let page = *pages.values().next().unwrap();
+                assert_eq!(
+                    page_number(&pdf, page).map(|v| v.0),
+                    enabled.then(|| "1/1".to_owned())
+                );
+                let resources = dictionary(
+                    &pdf,
+                    pdf.get_dictionary(page).unwrap().get(b"Resources").unwrap(),
+                )
+                .unwrap();
+                let has_footer = resources
+                    .get(b"Font")
+                    .map(|value| {
+                        dictionary(&pdf, value)
+                            .unwrap()
+                            .has(PAGE_NUMBER_FONT.as_bytes())
+                    })
+                    .unwrap_or(false);
+                assert_eq!(has_footer, enabled);
+                assert!(!pdf.catalog().unwrap().has(b"Outlines"));
+            }
+        }
+    }
+
     #[test]
     fn pdf_has_nested_destinations_links_and_embedded_fonts() {
         let images = crate::images::ImageMap::new();
@@ -721,7 +960,7 @@ mod tests {
         md.push_str("## 二级\n\n### 三级");
         let scene =
             super::super::layout::layout(&crate::document::parse(&md), &images, false).unwrap();
-        let bytes = render_pdf(&scene, "验证", true).unwrap();
+        let bytes = render_pdf(&scene, "验证", true, true).unwrap();
         let pdf = lopdf::Document::load_mem(&bytes).unwrap();
         // lopdf 0.31 explicitly does not implement Identity-H extraction; inspect
         // the embedded ToUnicode CMaps and actual page text operators instead.

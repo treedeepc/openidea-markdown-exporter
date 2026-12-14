@@ -244,7 +244,9 @@ fn perform_export(
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("Markdown");
-            let bytes = renderers::render_pdf(&layout, title, navigation).map_err(Error::Failed)?;
+            let page_numbers = host::setting_bool("pdfPageNumbers").unwrap_or(true);
+            let bytes = renderers::render_pdf(&layout, title, navigation, page_numbers)
+                .map_err(Error::Failed)?;
             vec![(target, bytes, false)]
         }
         ExportFormat::Docx => {
@@ -661,6 +663,51 @@ mod tests {
                 .iter()
                 .all(|p| p.cwd.as_deref() == Some(p!("/project")))
         );
+    }
+
+    #[test]
+    fn pdf_page_number_setting_defaults_on_and_can_be_disabled() {
+        let h = with_grants();
+        let captured = Rc::new(RefCell::new(Vec::<Vec<u8>>::new()));
+        for program in ["powershell.exe", "python3"] {
+            let captures = Rc::clone(&captured);
+            h.on_process(program, move |args, stdin| {
+                let input = stdin.unwrap();
+                let encoded = if args.first().is_some_and(|arg| arg == "-I") {
+                    input
+                } else {
+                    input.split_once('\n').unwrap().1
+                };
+                let bytes = STANDARD.decode(encoded).unwrap();
+                let size = bytes.len();
+                captures.borrow_mut().push(bytes);
+                Ok(ProcessOutput {
+                    status: Some(0),
+                    stdout: size.to_string(),
+                    stderr: String::new(),
+                })
+            });
+        }
+        h.add_file(p!("/project/page.md"), "# 页码设置\n\n中文正文");
+        h.select_paths(&[p!("/project/page.md")]);
+        for setting in [None, Some("false"), Some("true")] {
+            if let Some(value) = setting {
+                h.set_setting("pdfPageNumbers", value);
+            }
+            plugin(&h)
+                .run_command("export-pdf", &h.invocation(), None)
+                .unwrap();
+        }
+        for (bytes, expected) in captured.borrow().iter().zip([true, false, true]) {
+            let pdf = printpdf::lopdf::Document::load_mem(bytes).unwrap();
+            let page = *pdf.get_pages().values().next().unwrap();
+            assert_eq!(
+                pdf.get_page_fonts(page)
+                    .contains_key(b"MdgoPageNumber".as_slice()),
+                expected
+            );
+        }
+        assert_eq!(captured.borrow().len(), 3);
     }
 
     #[test]

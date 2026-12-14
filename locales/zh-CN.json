@@ -30,5 +30,7 @@
   "Markdown Exporter: PNG Pages · 300 DPI": "300 DPI",
   "Write exported files beside the Markdown source inside the open project.": "将导出文件写入当前项目内 Markdown 源文件同目录。",
   "On Windows, use the system PowerShell to atomically save generated PDF, PNG and DOCX files inside the trusted project. Fixed script; paths and bytes are data, with no network access.": "在 Windows 上，使用系统 PowerShell 将生成的 PDF、PNG、DOCX 原子写入受信任项目。使用固定脚本，路径和字节仅作为数据，不访问网络。",
-  "On macOS and Linux, use Python 3 to atomically save generated PDF, PNG and DOCX files inside the trusted project. Fixed script; no network or shell.": "在 macOS 和 Linux 上，使用 Python 3 将生成的 PDF、PNG、DOCX 原子写入受信任项目。使用固定脚本，不通过 Shell 运行或访问网络。"
+  "On macOS and Linux, use Python 3 to atomically save generated PDF, PNG and DOCX files inside the trusted project. Fixed script; no network or shell.": "在 macOS 和 Linux 上，使用 Python 3 将生成的 PDF、PNG、DOCX 原子写入受信任项目。使用固定脚本，不通过 Shell 运行或访问网络。",
+  "PDF page numbers": "PDF 页码",
+  "Show current page / total pages at the bottom center of each PDF page (for example, 1/10).": "在每页 PDF 底部居中显示当前页／总页数（例如 1/10）。"
 }

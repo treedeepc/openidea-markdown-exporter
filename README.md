@@ -8,7 +8,7 @@
 
 **Plugin ID: treedeep.mdgo**
 
-**Version: 0.2.3 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
+**Version: 0.2.4 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
 
 **Source:** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -40,7 +40,7 @@ Choose the format and resolution in native menus. No format-search field or outp
 
 Existing files require overwrite confirmation. Unsaved editor content is included in the export. Paginated images use numbered files in the source folder.
 
-**Export Settings** lets you adjust the default PNG resolution (150 DPI) and **Table of contents / bookmarks** (enabled by default). The default PNG commands in command search use this setting; a DPI-specific context-menu action always uses its selected value.
+**Export Settings** lets you adjust the default PNG resolution (150 DPI), **Table of contents / bookmarks**, and **PDF page numbers** (both enabled by default). The default PNG commands in command search use this setting; a DPI-specific context-menu action always uses its selected value.
 
 ## Content supported in PDF, PNG, and Word
 
@@ -54,6 +54,8 @@ Existing files require overwrite confirmation. Unsaved editor content is include
 ### PDF: navigable contents through heading bookmarks
 
 A4 pages with 18 mm margins and bundled Chinese regular and bold fonts. Text remains searchable, selectable, and copyable; embedded fonts are subset to the glyphs actually used. Headings produce a hierarchical outline that links to the corresponding page and position. This is the PDF reader's sidebar navigation, not an additional contents page in the document body. Links are supported, layout tries to keep headings with the following paragraph, and tables repeat their headers across pages.
+
+**PDF page numbers** prints the current page and actual total, such as **1/10**, **2/10**, and **10/10**, centered in the existing bottom margin. A single-page or empty document displays **1/1**. Turn the setting off to omit the footer. This PDF-only setting is independent of heading bookmarks and does not change document pagination or PNG, Word, and HTML output.
 
 ### PNG: long images and paginated export
 
@@ -87,7 +89,7 @@ Requires Rust, the `wasm32-wasip2` target, and an `openidea-plugin` tool compati
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.3.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.4.oiplugin
 
 Development directories can be registered with `openidea-plugin link`, followed by a rescan/reload in the IDE plugin settings. Unsigned packages support local installation. Standalone signed packages require the market index to contain the registered `treedeep` publisher public key.
 
