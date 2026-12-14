@@ -720,7 +720,7 @@ impl HostApi for HarnessHost {
         cancel: &CancellationToken,
         timeout: Duration,
     ) -> Result<ProcessOutput, HostError> {
-        self.fixed_python(cmd, cwd, stdin, cancel, timeout)
+        self.fixed_writer(cmd, cwd, stdin, cancel, timeout)
     }
     fn run_process_with_options(
         &self,
@@ -731,7 +731,7 @@ impl HostApi for HarnessHost {
         timeout: Duration,
         options: Option<ide_plugin::ProcessOptions>,
     ) -> Result<ProcessOutput, HostError> {
-        self.fixed_python(cmd, cwd, stdin, cancel, timeout)
+        self.fixed_writer(cmd, cwd, stdin, cancel, timeout)
     }
     fn subscribe(&self, kind: EventKind) {
         panic!("harness not implemented: subscribe")

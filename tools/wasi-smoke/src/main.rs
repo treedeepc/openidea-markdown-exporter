@@ -1,3 +1,4 @@
+use base64::{Engine, engine::general_purpose::STANDARD};
 use ide_core::CancellationToken;
 use ide_plugin::*;
 use std::io::Write;
@@ -33,7 +34,7 @@ impl HarnessHost {
         }
         Ok(())
     }
-    fn fixed_python(
+    fn fixed_writer(
         &self,
         cmd: ProcessCommand,
         cwd: Option<&Path>,
@@ -41,22 +42,57 @@ impl HarnessHost {
         cancel: &CancellationToken,
         timeout: Duration,
     ) -> Result<ProcessOutput, HostError> {
-        if cmd.program != "python3"
-            || !cmd.env.is_empty()
-            || cmd.args.len() != 4
-            || cmd.args[0] != "-I"
-            || cmd.args[1] != "-c"
-            || cmd.args[2] != include_str!("../writer-script.py")
-        {
+        let (expected_program, executable, target) = if cfg!(windows) {
+            if cmd.args
+                != [
+                    "-NoLogo",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    include_str!("../writer-script.ps1"),
+                ]
+            {
+                return Err(HostError::Denied(
+                    "unexpected Windows writer arguments".into(),
+                ));
+            }
+            let input = stdin
+                .as_deref()
+                .ok_or_else(|| failed("missing binary writer input"))?;
+            let (encoded_target, _) = input
+                .split_once('\n')
+                .ok_or_else(|| failed("invalid binary writer input"))?;
+            let target = String::from_utf8(STANDARD.decode(encoded_target).map_err(failed)?)
+                .map_err(failed)?;
+            let executable = PathBuf::from(std::env::var("SystemRoot").map_err(failed)?)
+                .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+            ("powershell.exe", executable, target)
+        } else {
+            if cmd.args.len() != 4
+                || cmd.args[0] != "-I"
+                || cmd.args[1] != "-c"
+                || cmd.args[2] != include_str!("../writer-script.py")
+            {
+                return Err(HostError::Denied(
+                    "unexpected Python writer arguments".into(),
+                ));
+            }
+            (
+                "python3",
+                PathBuf::from("/usr/bin/python3"),
+                cmd.args[3].clone(),
+            )
+        };
+        if cmd.program != expected_program || !cmd.env.is_empty() {
             return Err(HostError::Denied(
-                "harness permits only the fixed isolated binary writer".into(),
+                "harness permits only the fixed platform binary writer".into(),
             ));
         }
         if cwd.and_then(|p| p.canonicalize().ok()).as_ref() != Some(&self.root) {
             return Err(HostError::Denied("harness cwd mismatch".into()));
         }
-        self.guard(Path::new(&cmd.args[3]))?;
-        let mut child = Command::new("/usr/bin/python3")
+        self.guard(Path::new(&target))?;
+        let mut child = Command::new(executable)
             .args(&cmd.args)
             .current_dir(&self.root)
             .stdin(Stdio::piped())
@@ -110,9 +146,93 @@ fn inspect_file(path: &Path, kind: &str) -> Result<serde_json::Value, String> {
         return Err(format!("invalid {kind}: {}", path.display()));
     }
     let mut out = serde_json::json!({"path":path,"bytes":bytes.len(),"kind":kind});
-    if kind == "png" && bytes.len() > 24 {
-        out["width"] = u32::from_be_bytes(bytes[16..20].try_into().unwrap()).into();
-        out["height"] = u32::from_be_bytes(bytes[20..24].try_into().unwrap()).into();
+    if kind == "png" {
+        let mut reader = png::Decoder::new(std::io::Cursor::new(&bytes))
+            .read_info()
+            .map_err(|e| e.to_string())?;
+        let dimensions = reader
+            .info()
+            .pixel_dims
+            .ok_or("PNG has no resolution metadata")?;
+        let mut decoded = vec![
+            0;
+            reader
+                .output_buffer_size()
+                .ok_or("PNG dimensions overflow")?
+        ];
+        let frame = reader.next_frame(&mut decoded).map_err(|e| e.to_string())?;
+        if frame.color_type != png::ColorType::Rgb
+            || frame.width < 500
+            || frame.height < 500
+            || !decoded[..frame.buffer_size()]
+                .iter()
+                .any(|value| *value < 240)
+            || dimensions.unit != png::Unit::Meter
+        {
+            return Err("PNG pixels, dimensions, or resolution are invalid".into());
+        }
+        out["width"] = frame.width.into();
+        out["height"] = frame.height.into();
+        out["dpi"] = serde_json::json!([
+            dimensions.xppu as f64 * 0.0254,
+            dimensions.yppu as f64 * 0.0254
+        ]);
+        out["full_decode"] = true.into();
+        out["nonwhite_content"] = true.into();
+    }
+    if kind == "pdf" {
+        let document = lopdf::Document::load_mem(&bytes).map_err(|e| e.to_string())?;
+        let pages = document.get_pages();
+        if pages.is_empty() {
+            return Err("PDF has no pages".into());
+        }
+        let catalog = document.catalog().map_err(|e| e.to_string())?;
+        let outline_id = catalog
+            .get(b"Outlines")
+            .and_then(lopdf::Object::as_reference)
+            .map_err(|e| format!("PDF outline missing: {e}"))?;
+        let outlines = document
+            .get_dictionary(outline_id)
+            .map_err(|e| e.to_string())?;
+        if !outlines.has(b"First") {
+            return Err("PDF outline is empty".into());
+        }
+        let mut text_operations = 0;
+        for page_id in pages.values() {
+            let content = document
+                .get_page_content(*page_id)
+                .map_err(|e| e.to_string())?;
+            let content = lopdf::content::Content::decode(&content).map_err(|e| e.to_string())?;
+            text_operations += content
+                .operations
+                .iter()
+                .filter(|operation| matches!(operation.operator.as_str(), "Tj" | "TJ"))
+                .count();
+        }
+        if text_operations == 0 {
+            return Err("PDF contains no text drawing operations".into());
+        }
+        out["page_count"] = pages.len().into();
+        out["parsed_objects"] = document.objects.len().into();
+        let bookmark_count = document
+            .objects
+            .values()
+            .filter(|object| {
+                object.as_dict().is_ok_and(|dictionary| {
+                    dictionary.has(b"Title") && (dictionary.has(b"Dest") || dictionary.has(b"A"))
+                })
+            })
+            .count();
+        if bookmark_count < 3 {
+            return Err("PDF heading bookmarks are incomplete".into());
+        }
+        out["bookmark_count"] = bookmark_count.into();
+        out["outline_navigation"] = true.into();
+        out["text_operations"] = text_operations.into();
+        if let Ok(text) = document.extract_text(&pages.keys().copied().collect::<Vec<_>>()) {
+            out["final_marker_extracted"] = text.contains("TOKEN-END-55").into();
+            out["chinese_extracted"] = text.contains("中文内容 54").into();
+        }
     }
     Ok(out)
 }
@@ -176,12 +296,16 @@ fn run() -> Result<(), String> {
         &component,
         RuntimeSetup {
             plugin_id: "treedeep.mdgo".into(),
-            version: "0.2.0".into(),
+            version: std::env::var("MDGO_PLUGIN_VERSION").unwrap_or_else(|_| "development".into()),
             granted: [
                 "project.read",
                 "editor.read",
                 "project.write",
-                "process:python3",
+                if cfg!(windows) {
+                    "process:powershell.exe"
+                } else {
+                    "process:python3"
+                },
             ]
             .iter()
             .map(|s| s.parse().unwrap())
@@ -237,6 +361,10 @@ fn run() -> Result<(), String> {
     if page_files.len() < 2 {
         return Err("split PNG fixture did not create multiple pages".into());
     }
+    let page_outputs: Vec<_> = page_files
+        .iter()
+        .map(|path| inspect_file(path, "png"))
+        .collect::<Result<_, _>>()?;
     let target = root.join("word.docx");
     let sentinel = b"existing-output-preserved";
     std::fs::write(&target, sentinel).map_err(|e| e.to_string())?;
@@ -261,7 +389,7 @@ fn run() -> Result<(), String> {
             host.confirms.load(Ordering::SeqCst)
         ));
     }
-    let report = serde_json::json!({"status":"PASS","component":wasm,"api":api,"compile_ms":compile_ms,"limits_enforced":{"memory_bytes":limits.memory_bytes,"fuel_per_call":limits.fuel,"background_fuel_multiplier":limits.background.as_millis()/limits.timeout.as_millis(),"timeout_seconds":limits.timeout.as_secs(),"background_seconds":limits.background.as_secs()},"page_files":page_files,"results":results,"confirm_count":host.confirms.load(Ordering::SeqCst),"notices":host.notices.lock().unwrap().clone(),"not_ui_acceptance":true});
+    let report = serde_json::json!({"status":"PASS","component":wasm,"api":api,"compile_ms":compile_ms,"limits_enforced":{"memory_bytes":limits.memory_bytes,"fuel_per_call":limits.fuel,"background_fuel_multiplier":limits.background.as_millis()/limits.timeout.as_millis(),"timeout_seconds":limits.timeout.as_secs(),"background_seconds":limits.background.as_secs()},"page_files":page_files,"page_outputs":page_outputs,"results":results,"confirm_count":host.confirms.load(Ordering::SeqCst),"notices":host.notices.lock().unwrap().clone(),"not_ui_acceptance":true});
     std::fs::write(
         root.join("report.json"),
         serde_json::to_vec_pretty(&report).unwrap(),

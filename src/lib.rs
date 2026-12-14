@@ -8,16 +8,18 @@ pub mod highlight;
 pub mod images;
 pub mod renderers;
 pub mod tables;
+mod writer;
 
 use std::path::{Path, PathBuf};
 
-use base64::{Engine, engine::general_purpose::STANDARD};
 use openidea_plugin::{
-    Error, Invocation, LogLevel, NotificationLevel, Plugin, Project, host, register_plugin,
+    Context, Error, Invocation, LogLevel, NotificationLevel, Plugin, Project, host, register_plugin,
 };
 
 #[derive(Default)]
-pub struct Main;
+pub struct Main {
+    project_write_granted: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ExportFormat {
@@ -188,71 +190,6 @@ fn confirm_overwrites(project: &Project, files: &[String]) -> Result<bool, Error
     )
 }
 
-// Binary writing is not exposed by Project in OpenIDEA 1.22, while the generic
-// fs.write API requires a fixed manifest path and cannot target arbitrary
-// project roots. Use the user-approved Python 3 runtime, with no shell,
-// file-descriptor writes, and a fixed script that rejects paths outside the
-// current (trusted) project. The plugin sends ONLY the rendered bytes on stdin.
-const WRITE_BINARY_SCRIPT: &str = r#"
-import base64
-import os
-import pathlib
-import sys
-import tempfile
-
-root = pathlib.Path.cwd().resolve()
-target = pathlib.Path(sys.argv[1])
-if not target.is_absolute():
-    raise RuntimeError("target must be an absolute path")
-parent = target.parent.resolve(strict=True)
-if os.path.commonpath([str(root), str(parent)]) != str(root):
-    raise RuntimeError("export destination outside trusted project")
-if target.is_symlink():
-    raise RuntimeError("refusing to overwrite symbolic link")
-if target.exists() and not target.is_file():
-    raise RuntimeError("target is not a regular file")
-data = base64.b64decode(sys.stdin.buffer.read(), validate=True)
-fd, temporary = tempfile.mkstemp(dir=str(parent), prefix=".mdgo-", suffix=".tmp")
-try:
-    with os.fdopen(fd, "wb") as stream:
-        stream.write(data)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temporary, target)
-except BaseException:
-    if os.path.exists(temporary):
-        os.unlink(temporary)
-    raise
-print(len(data))
-"#;
-
-fn write_binary(project: &Project, target: &str, bytes: &[u8]) -> Result<(), Error> {
-    if bytes.len() > 32 * 1024 * 1024 {
-        return Err(Error::Invalid(
-            "单个导出文件超过插件的 32 MiB 内存保护上限".into(),
-        ));
-    }
-    let args = vec![
-        "-I".to_string(), // Python isolated mode: no user site-packages or PYTHONPATH
-        "-c".to_string(),
-        WRITE_BINARY_SCRIPT.to_string(),
-        target.to_owned(),
-    ];
-    let input = STANDARD.encode(bytes);
-    let output = project.run_process("python3", &args, Some(&input))?;
-    if output.status != Some(0) {
-        return Err(Error::Failed(format!(
-            "生成文件写入失败（Python 退出码 {:?}）：{}",
-            output.status,
-            output.stderr.trim()
-        )));
-    }
-    if output.stdout.trim().parse::<usize>().ok() != Some(bytes.len()) {
-        return Err(Error::Failed("写入进程未确认输出字节数".into()));
-    }
-    Ok(())
-}
-
 fn perform_export(
     ctx: &Invocation,
     arg: Option<&str>,
@@ -355,7 +292,7 @@ fn perform_export(
                 String::from_utf8(bytes).map_err(|_| Error::Failed("HTML 编码无效".into()))?;
             project.write_file(&path, &html)?;
         } else {
-            write_binary(&project, &path, &bytes)?;
+            writer::write_binary(&project, &path, &bytes)?;
         }
         task.report(2, Some(3), Some(&format!("写入 {}/{}", index + 1, count)));
     }
@@ -397,6 +334,11 @@ fn perform_export(
 }
 
 impl Plugin for Main {
+    fn activate(&mut self, context: &Context) -> Result<(), Error> {
+        self.project_write_granted = context.has("project.write");
+        Ok(())
+    }
+
     fn run_command(
         &mut self,
         id: &str,
@@ -409,12 +351,24 @@ impl Plugin for Main {
         }
         let format = ExportFormat::from_command(id)
             .ok_or_else(|| Error::NotFound(format!("unknown command: {id}")))?;
-        let result = perform_export(ctx, arg, format, command_dpi(id));
+        let result = if self.project_write_granted {
+            perform_export(ctx, arg, format, command_dpi(id))
+        } else {
+            Err(Error::Denied("project.write".into()))
+        };
         if let Err(err) = &result {
             if !matches!(err, Error::Cancelled) {
                 let details = match err {
+                    Error::Denied(capability) if capability.contains("process:powershell.exe") => {
+                        format!(
+                            "导出被拒绝：{err}。Windows 导出使用系统 PowerShell；请在设置 › 插件中授予 process:powershell.exe，并批准系统程序。无需安装 Python。"
+                        )
+                    }
+                    Error::Denied(capability) if capability.contains("process:python3") => format!(
+                        "导出被拒绝：{err}。macOS/Linux 二进制导出需要在设置 › 插件中授予 process:python3，并批准 Python 3 程序。"
+                    ),
                     Error::Denied(_) => format!(
-                        "导出被拒绝：{err}。请在插件权限中授权“项目写入”和“python3”，且项目必须受信任。"
+                        "导出被拒绝：{err}。请在插件权限中授予项目写入权限，且项目必须受信任。"
                     ),
                     _ => format!("导出失败：{err}"),
                 };
@@ -430,30 +384,60 @@ register_plugin!(Main);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::{Engine, engine::general_purpose::STANDARD};
     use openidea_plugin::{ProcessOutput, mock::MockHost};
     use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
+    // Native tests use the current host's absolute root syntax. Real WASI
+    // behavior is exercised separately through the official component runtime.
+    macro_rules! p {
+        ($path:literal) => {{
+            #[cfg(windows)]
+            {
+                concat!("C:", $path)
+            }
+            #[cfg(not(windows))]
+            {
+                $path
+            }
+        }};
+    }
+
+    fn test_host(capabilities: &[&str]) -> MockHost {
+        let host = MockHost::install().with_capabilities(capabilities);
+        #[cfg(windows)]
+        host.set_project_root(Some("C:/project"));
+        host
+    }
+
+    fn plugin(host: &MockHost) -> Main {
+        let mut main = Main::default();
+        main.activate(&host.context("treedeep.mdgo")).unwrap();
+        main
+    }
+
     fn with_grants() -> MockHost {
-        MockHost::install().with_capabilities(&[
+        test_host(&[
             "project.read",
             "editor.read",
             "project.write",
             "process:python3",
+            "process:powershell.exe",
         ])
     }
 
     #[test]
     fn source_selection_prefers_context_path_over_editor() {
         let h = with_grants();
-        h.open_editor("/project/other.md", "markdown", "active", &[]);
-        h.add_file("/project/chosen.md", "# chosen");
-        h.select_paths(&["/project/chosen.md"]);
+        h.open_editor(p!("/project/other.md"), "markdown", "active", &[]);
+        h.add_file(p!("/project/chosen.md"), "# chosen");
+        h.select_paths(&[p!("/project/chosen.md")]);
         assert_eq!(
             choose_source(&h.invocation(), None).unwrap(),
-            "/project/chosen.md"
+            p!("/project/chosen.md")
         );
         assert_eq!(
-            load_source(&h.invocation(), "/project/chosen.md").unwrap(),
+            load_source(&h.invocation(), p!("/project/chosen.md")).unwrap(),
             "# chosen"
         );
     }
@@ -461,34 +445,34 @@ mod tests {
     #[test]
     fn source_selection_argument_exports_named_file_over_active_editor() {
         let h = with_grants();
-        h.open_editor("/project/active.md", "markdown", "# 活动文件", &[]);
-        h.add_file("/project/chosen.markdown", "# 右键目标");
+        h.open_editor(p!("/project/active.md"), "markdown", "# 活动文件", &[]);
+        h.add_file(p!("/project/chosen.markdown"), "# 右键目标");
 
-        let result = Main
+        let result = plugin(&h)
             .run_command(
                 "export-html",
                 &h.invocation(),
-                Some("/project/chosen.markdown"),
+                Some(p!("/project/chosen.markdown")),
             )
             .unwrap()
             .unwrap();
         let project = h.invocation().project().unwrap();
-        assert!(result.contains("/project/chosen.html"));
-        let output = project.read_file("/project/chosen.html").unwrap();
+        assert!(result.contains(p!("/project/chosen.html")));
+        let output = project.read_file(p!("/project/chosen.html")).unwrap();
         assert!(output.contains("右键目标"));
         assert!(!output.contains("活动文件"));
-        assert!(!project.exists("/project/active.html").unwrap());
+        assert!(!project.exists(p!("/project/active.html")).unwrap());
         assert!(h.process_runs().is_empty());
     }
 
     #[test]
     fn source_selection_invalid_argument_never_exports_active_editor() {
         let h = with_grants();
-        h.open_editor("/project/active.md", "markdown", "# 不应导出", &[]);
+        h.open_editor(p!("/project/active.md"), "markdown", "# 不应导出", &[]);
 
-        for path in ["/project/main.rs", "/project/docs", ""] {
+        for path in [p!("/project/main.rs"), p!("/project/docs"), ""] {
             assert!(matches!(
-                Main.run_command("export-html", &h.invocation(), Some(path)),
+                plugin(&h).run_command("export-html", &h.invocation(), Some(path)),
                 Err(Error::Invalid(_))
             ));
         }
@@ -496,7 +480,7 @@ mod tests {
             !h.invocation()
                 .project()
                 .unwrap()
-                .exists("/project/active.html")
+                .exists(p!("/project/active.html"))
                 .unwrap()
         );
         assert!(h.process_runs().is_empty());
@@ -505,31 +489,31 @@ mod tests {
     #[test]
     fn source_selection_file_context_works_without_open_editor() {
         let h = with_grants();
-        h.add_file("/project/README.MD", "# 单独选择的文件");
-        h.select_paths(&["/project/README.MD"]);
+        h.add_file(p!("/project/README.MD"), "# 单独选择的文件");
+        h.select_paths(&[p!("/project/README.MD")]);
         assert!(h.invocation().editor().is_none());
         assert_eq!(
             choose_source(&h.invocation(), None).unwrap(),
-            "/project/README.MD"
+            p!("/project/README.MD")
         );
         h.select_paths(&[]);
         assert_eq!(
-            choose_source(&h.invocation(), Some("/project/README.MD")).unwrap(),
-            "/project/README.MD"
+            choose_source(&h.invocation(), Some(p!("/project/README.MD"))).unwrap(),
+            p!("/project/README.MD")
         );
     }
 
     #[test]
     fn uses_unsaved_editor_content() {
         let h = with_grants();
-        h.open_editor("/project/demo.md", "markdown", "# unsaved", &[]);
-        h.add_file("/project/demo.md", "# old");
+        h.open_editor(p!("/project/demo.md"), "markdown", "# unsaved", &[]);
+        h.add_file(p!("/project/demo.md"), "# old");
         assert_eq!(
             choose_source(&h.invocation(), None).unwrap(),
-            "/project/demo.md"
+            p!("/project/demo.md")
         );
         assert_eq!(
-            load_source(&h.invocation(), "/project/demo.md").unwrap(),
+            load_source(&h.invocation(), p!("/project/demo.md")).unwrap(),
             "# unsaved"
         );
     }
@@ -537,26 +521,26 @@ mod tests {
     #[test]
     fn rejects_non_markdown_source_and_multiple_selection() {
         let h = with_grants();
-        h.open_editor("/project/active.md", "markdown", "# 不应导出", &[]);
-        h.select_paths(&["/project/a.rs"]);
+        h.open_editor(p!("/project/active.md"), "markdown", "# 不应导出", &[]);
+        h.select_paths(&[p!("/project/a.rs")]);
         assert!(choose_source(&h.invocation(), None).is_err());
-        h.select_paths(&["/project/a.md", "/project/b.md"]);
+        h.select_paths(&[p!("/project/a.md"), p!("/project/b.md")]);
         assert!(choose_source(&h.invocation(), None).is_err());
     }
 
     #[test]
     fn output_is_always_same_directory_as_source() {
         assert_eq!(
-            output_path("/project/文档.markdown", ExportFormat::Pdf).unwrap(),
-            "/project/文档.pdf"
+            output_path(p!("/project/文档.markdown"), ExportFormat::Pdf).unwrap(),
+            p!("/project/文档.pdf")
         );
         assert_eq!(
-            output_path("/project/nested/中文.md", ExportFormat::Html).unwrap(),
-            "/project/nested/中文.html"
+            output_path(p!("/project/nested/中文.md"), ExportFormat::Html).unwrap(),
+            p!("/project/nested/中文.html")
         );
         assert_eq!(
-            page_path("/project/nested/文档.png", 1),
-            "/project/nested/文档-002.png"
+            Path::new(&page_path(p!("/project/nested/文档.png"), 1)),
+            Path::new(p!("/project/nested/文档-002.png"))
         );
         assert!(output_path("relative.md", ExportFormat::Pdf).is_err());
     }
@@ -590,20 +574,20 @@ mod tests {
     fn html_writes_into_project_without_external_process() {
         let h = with_grants();
         h.open_editor(
-            "/project/nested/example.md",
+            p!("/project/nested/example.md"),
             "markdown",
             "# 未保存内容",
             &[],
         );
-        let result = Main
+        let result = plugin(&h)
             .run_command("export-html", &h.invocation(), None)
             .unwrap();
-        assert!(result.unwrap().contains("/project/nested/example.html"));
+        assert!(result.unwrap().contains(p!("/project/nested/example.html")));
         let output = h
             .invocation()
             .project()
             .unwrap()
-            .read_file("/project/nested/example.html")
+            .read_file(p!("/project/nested/example.html"))
             .unwrap();
         assert!(output.contains("未保存内容"));
         assert!(output.contains("<h1>"));
@@ -616,19 +600,38 @@ mod tests {
         let captured: Rc<RefCell<BTreeMap<String, Vec<u8>>>> =
             Rc::new(RefCell::new(BTreeMap::new()));
         let captures = Rc::clone(&captured);
-        h.on_process("python3", move |args, stdin| {
-            assert_eq!(args[0], "-I");
-            assert_eq!(args[1], "-c");
-            let data = STANDARD.decode(stdin.unwrap()).unwrap();
-            captures.borrow_mut().insert(args[3].clone(), data.clone());
+        let program = if cfg!(windows) {
+            "powershell.exe"
+        } else {
+            "python3"
+        };
+        h.on_process(program, move |args, stdin| {
+            let (target, data) = if cfg!(windows) {
+                assert_eq!(
+                    &args[..4],
+                    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]
+                );
+                let (target, data) = stdin.unwrap().split_once('\n').unwrap();
+                (
+                    String::from_utf8(STANDARD.decode(target).unwrap()).unwrap(),
+                    STANDARD.decode(data).unwrap(),
+                )
+            } else {
+                assert_eq!(args[0], "-I");
+                assert_eq!(args[1], "-c");
+                (args[3].clone(), STANDARD.decode(stdin.unwrap()).unwrap())
+            };
+            captures
+                .borrow_mut()
+                .insert(target.replace('\\', "/"), data.clone());
             Ok(ProcessOutput {
                 status: Some(0),
                 stdout: data.len().to_string(),
                 stderr: String::new(),
             })
         });
-        h.add_file("/project/example.md", "# 标题\n\n正文");
-        h.select_paths(&["/project/example.md"]);
+        h.add_file(p!("/project/example.md"), "# 标题\n\n正文");
+        h.select_paths(&[p!("/project/example.md")]);
 
         for command in [
             "export-pdf",
@@ -636,36 +639,129 @@ mod tests {
             "export-png",
             "export-png-pages",
         ] {
-            Main.run_command(command, &h.invocation(), None).unwrap();
+            plugin(&h)
+                .run_command(command, &h.invocation(), None)
+                .unwrap();
         }
 
         let saved = captured.borrow();
-        assert!(saved["/project/example.pdf"].starts_with(b"%PDF-"));
-        assert!(saved["/project/example.docx"].starts_with(b"PK"));
+        assert!(saved[p!("/project/example.pdf")].starts_with(b"%PDF-"));
+        assert!(saved[p!("/project/example.docx")].starts_with(b"PK"));
         assert_eq!(
-            &saved["/project/example.png"][..8],
+            &saved[p!("/project/example.png")][..8],
             &[137, 80, 78, 71, 13, 10, 26, 10]
         );
         assert_eq!(
-            &saved["/project/example-001.png"][..8],
+            &saved[p!("/project/example-001.png")][..8],
             &[137, 80, 78, 71, 13, 10, 26, 10]
         );
         assert_eq!(h.process_runs().len(), 4);
         assert!(
             h.process_runs()
                 .iter()
-                .all(|p| p.cwd.as_deref() == Some("/project"))
+                .all(|p| p.cwd.as_deref() == Some(p!("/project")))
         );
+    }
+
+    #[test]
+    fn windows_binary_exports_use_system_writer_without_python_grant() {
+        let h = test_host(&[
+            "project.read",
+            "editor.read",
+            "project.write",
+            "process:powershell.exe",
+        ]);
+        h.set_project_root(Some("C:/project space"));
+        let captured = Rc::new(RefCell::new(BTreeMap::<String, Vec<u8>>::new()));
+        let captures = Rc::clone(&captured);
+        h.on_process("powershell.exe", move |args, stdin| {
+            assert_eq!(
+                &args[..4],
+                ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]
+            );
+            let (target, encoded) = stdin.unwrap().split_once('\n').unwrap();
+            let target = String::from_utf8(STANDARD.decode(target).unwrap()).unwrap();
+            let data = STANDARD.decode(encoded).unwrap();
+            captures
+                .borrow_mut()
+                .insert(target.replace('\\', "/"), data.clone());
+            Ok(ProcessOutput {
+                status: Some(0),
+                stdout: data.len().to_string(),
+                stderr: String::new(),
+            })
+        });
+        h.add_file("C:/project space/中文.md", "# 标题\n\nWindows 本机导出");
+        h.select_paths(&["C:/project space/中文.md"]);
+        for command in [
+            "export-pdf",
+            "export-docx",
+            "export-png",
+            "export-png-pages",
+        ] {
+            plugin(&h)
+                .run_command(command, &h.invocation(), None)
+                .unwrap();
+        }
+        let saved = captured.borrow();
+        assert!(saved["C:/project space/中文.pdf"].starts_with(b"%PDF-"));
+        assert!(saved["C:/project space/中文.docx"].starts_with(b"PK"));
+        assert!(saved["C:/project space/中文.png"].starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert!(saved["C:/project space/中文-001.png"].starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert_eq!(h.process_runs().len(), 4);
+        assert!(
+            h.process_runs()
+                .iter()
+                .all(|p| p.program == "powershell.exe")
+        );
+    }
+
+    #[test]
+    fn windows_upgrade_requests_new_permission_without_using_old_python_binding() {
+        let h = test_host(&[
+            "project.read",
+            "editor.read",
+            "project.write",
+            "process:python3",
+        ]); // A previous installation may only have python3 approved.
+        h.set_project_root(Some("C:/project"));
+        h.add_file("C:/project/demo.md", "# Title");
+        h.select_paths(&["C:/project/demo.md"]);
+        h.on_process("python3", |_, _| {
+            panic!("Windows must not fall back to the old Python binding")
+        });
+        let result = plugin(&h).run_command("export-docx", &h.invocation(), None);
+        assert!(matches!(result, Err(Error::Denied(ref cap)) if cap == "process:powershell.exe"));
+        assert!(h.notifications().iter().any(
+            |n| n.body.contains("process:powershell.exe") && n.body.contains("无需安装 Python")
+        ));
+    }
+
+    #[test]
+    fn process_permission_never_substitutes_for_project_write() {
+        let h = test_host(&[
+            "project.read",
+            "editor.read",
+            "process:powershell.exe",
+            "process:python3",
+        ]);
+        h.add_file(p!("/project/demo.md"), "# Title");
+        h.select_paths(&[p!("/project/demo.md")]);
+        assert!(matches!(
+            plugin(&h).run_command("export-docx", &h.invocation(), None),
+            Err(Error::Denied(ref cap)) if cap == "project.write"
+        ));
+        assert!(h.process_runs().is_empty());
     }
 
     #[test]
     fn refuses_overwrite_without_confirmation() {
         let h = with_grants();
-        h.add_file("/project/example.md", "# Source");
-        h.add_file("/project/example.html", "existing");
-        h.select_paths(&["/project/example.md"]);
+        h.add_file(p!("/project/example.md"), "# Source");
+        h.add_file(p!("/project/example.html"), "existing");
+        h.select_paths(&[p!("/project/example.md")]);
         // No prompt response -> cancellation.
-        let result = Main
+        let result = plugin(&h)
             .run_command("export-html", &h.invocation(), None)
             .unwrap();
         assert!(result.is_none());
@@ -673,7 +769,7 @@ mod tests {
             h.invocation()
                 .project()
                 .unwrap()
-                .read_file("/project/example.html")
+                .read_file(p!("/project/example.html"))
                 .unwrap(),
             "existing"
         );
@@ -681,15 +777,11 @@ mod tests {
 
     #[test]
     fn binary_export_without_program_grant_is_denied() {
-        let h = MockHost::install().with_capabilities(&[
-            "project.read",
-            "editor.read",
-            "project.write",
-        ]);
-        h.add_file("/project/demo.md", "# Title");
-        h.select_paths(&["/project/demo.md"]);
+        let h = test_host(&["project.read", "editor.read", "project.write"]);
+        h.add_file(p!("/project/demo.md"), "# Title");
+        h.select_paths(&[p!("/project/demo.md")]);
         assert!(matches!(
-            Main.run_command("export-pdf", &h.invocation(), None),
+            plugin(&h).run_command("export-pdf", &h.invocation(), None),
             Err(Error::Denied(_))
         ));
         assert!(
@@ -720,7 +812,8 @@ mod tests {
             assert_eq!(command_dpi(&pages), dpi);
         }
         assert_eq!(ExportFormat::from_command("export-png-900"), None);
-        Main.run_command("export-settings", &h.invocation(), None)
+        plugin(&h)
+            .run_command("export-settings", &h.invocation(), None)
             .unwrap();
         assert_eq!(h.opened_settings(), vec![None]);
     }
@@ -742,7 +835,7 @@ mod tests {
     fn no_source_is_an_actionable_error() {
         let h = with_grants();
         assert!(matches!(
-            Main.run_command("export-html", &h.invocation(), None),
+            plugin(&h).run_command("export-html", &h.invocation(), None),
             Err(Error::Invalid(_))
         ));
     }

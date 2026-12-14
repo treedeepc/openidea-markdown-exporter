@@ -720,6 +720,17 @@ mod tests {
     use super::*;
     use openidea_plugin::{HttpResponse, mock::MockHost};
 
+    fn add_fixture_image(host: &MockHost, path: &str, bytes: &[u8]) {
+        host.add_file_bytes(path, bytes);
+        // MockHost stores exact strings; a real host treats these separator
+        // forms as the same path. Register the native join spelling as well.
+        let file = Path::new(path);
+        let joined = file.parent().unwrap().join(file.file_name().unwrap());
+        if joined.to_string_lossy() != path {
+            host.add_file_bytes(&joined.to_string_lossy(), bytes);
+        }
+    }
+
     fn png() -> Vec<u8> {
         let mut bytes = Vec::new();
         image::codecs::png::PngEncoder::new(&mut bytes)
@@ -744,7 +755,7 @@ mod tests {
     #[test]
     fn resolves_utf8_encoded_paths_plus_absolute_and_file_urls() {
         let host = MockHost::install().with_capabilities(&["project.read"]);
-        host.add_file_bytes("/project/docs/按钮 图+1.png", &png());
+        add_fixture_image(&host, "/project/docs/按钮 图+1.png", &png());
         let project = host.invocation().project().unwrap();
         let references = [
             "%E6%8C%89%E9%92%AE%20%E5%9B%BE%2B1.png?size=2#preview",
@@ -771,8 +782,8 @@ mod tests {
     #[test]
     fn missing_and_outside_project_images_do_not_drop_valid_images() {
         let host = MockHost::install().with_capabilities(&["project.read"]);
-        host.add_file_bytes("/project/pixel.png", &png());
-        host.add_file_bytes("/private/outside.png", &png());
+        add_fixture_image(&host, "/project/pixel.png", &png());
+        add_fixture_image(&host, "/private/outside.png", &png());
         let project = host.invocation().project().unwrap();
         let result = resolve_images(
             &project,
@@ -908,8 +919,8 @@ mod tests {
     fn cumulative_assets_and_cancelled_batches_are_bounded() {
         let host = MockHost::install().with_capabilities(&["project.read"]);
         let bytes = png();
-        host.add_file_bytes("/project/one.png", &bytes);
-        host.add_file_bytes("/project/two.png", &bytes);
+        add_fixture_image(&host, "/project/one.png", &bytes);
+        add_fixture_image(&host, "/project/two.png", &bytes);
         let project = host.invocation().project().unwrap();
         let inputs = blocks(&["one.png", "two.png"]);
         let result = resolve_with_limits(
@@ -970,8 +981,8 @@ mod tests {
         );
 
         let host = MockHost::install().with_capabilities(&["project.read", "net:images.example"]);
-        host.add_file_bytes("/project/good.png", &png());
-        host.add_file_bytes("/project/damaged.png", &damaged);
+        add_fixture_image(&host, "/project/good.png", &png());
+        add_fixture_image(&host, "/project/damaged.png", &damaged);
         let data_url = format!("data:image/png;base64,{}", STANDARD.encode(&damaged));
         host.on_fetch(move |_| {
             Ok(HttpResponse {
@@ -1024,8 +1035,8 @@ mod tests {
             r"\\server\share\a.png"
         );
         assert_eq!(
-            local_path(markdown, "images/a.png").unwrap(),
-            "C:/work/docs/images/a.png"
+            Path::new(&local_path(markdown, "images/a.png").unwrap()),
+            Path::new("C:/work/docs/images/a.png")
         );
         assert_eq!(
             local_path("/work/docs/readme.md", "/work/assets/a.png").unwrap(),

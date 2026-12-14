@@ -16,8 +16,6 @@
   "Include nested PDF bookmarks and an automatic Word table of contents.": "为 PDF 生成层级标题书签，为 Word 插入可自动更新的目录。",
   "Allowed HTTP image host": "允许的 HTTP 图片主机",
   "Optional exact host or URL for unencrypted images. Requires the matching network permission. Leave empty for HTTPS only.": "可选：指定一个 HTTP 图片主机或 URL，并授予对应网络权限。留空时只使用 HTTPS。",
-  "Write exported HTML beside the Markdown source inside the open project.": "将导出的 HTML 写入项目内 Markdown 源文件同目录。",
-  "Write binary PDF, PNG and DOCX beside Markdown in a trusted project using an atomic Python helper; no network or shell.": "在受信任项目中通过无需 Shell／网络的 Python 原子写入操作，将 PDF、PNG 和 DOCX 保存到 Markdown 同目录。",
   "Download Markdown images from HTTPS hosts after the IDE asks for each host.": "由 IDE 逐个主机询问授权后，下载 Markdown 引用的 HTTPS 图片。",
   "Download images from the explicitly configured HTTP host; HTTPS is preferred.": "从设置中明确指定的 HTTP 主机下载图片，优先使用 HTTPS。",
   "Markdown Exporter: PNG Long Image · 72 DPI": "72 DPI",
@@ -29,5 +27,8 @@
   "Markdown Exporter: PNG Long Image · 200 DPI": "200 DPI",
   "Markdown Exporter: PNG Pages · 200 DPI": "200 DPI",
   "Markdown Exporter: PNG Long Image · 300 DPI": "300 DPI",
-  "Markdown Exporter: PNG Pages · 300 DPI": "300 DPI"
+  "Markdown Exporter: PNG Pages · 300 DPI": "300 DPI",
+  "Write exported files beside the Markdown source inside the open project.": "将导出文件写入当前项目内 Markdown 源文件同目录。",
+  "On Windows, use the system PowerShell to atomically save generated PDF, PNG and DOCX files inside the trusted project. Fixed script; paths and bytes are data, with no network access.": "在 Windows 上，使用系统 PowerShell 将生成的 PDF、PNG、DOCX 原子写入受信任项目。使用固定脚本，路径和字节仅作为数据，不访问网络。",
+  "On macOS and Linux, use Python 3 to atomically save generated PDF, PNG and DOCX files inside the trusted project. Fixed script; no network or shell.": "在 macOS 和 Linux 上，使用 Python 3 将生成的 PDF、PNG、DOCX 原子写入受信任项目。使用固定脚本，不通过 Shell 运行或访问网络。"
 }

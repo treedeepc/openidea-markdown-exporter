@@ -8,7 +8,7 @@
 
 **Plugin ID: treedeep.mdgo**
 
-**Version: 0.2.2 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
+**Version: 0.2.3 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
 
 **Source:** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -16,7 +16,7 @@
 
 Export Markdown as **PDF with a navigable outline (hierarchical heading bookmarks)**, **PNG long images or separate pages**, **editable Word documents with an automatic table of contents**, or offline HTML. The plugin description, release notes, native export menus, and settings labels follow the IDE language, with English and Simplified Chinese supported.
 
-PDF, PNG, and Word use a shared rich-text model based on the actual behavior of the original md2other implementation. Conversion runs locally and requires no Chrome, Pandoc, Office, Java, or online conversion service. Python 3 is used only for IDE-authorized atomic writes of binary files.
+PDF, PNG, and Word use a shared rich-text model based on the actual behavior of the original md2other implementation. Conversion runs locally and requires no Chrome, Pandoc, Office, Java, or online conversion service. Windows uses the system PowerShell for IDE-authorized atomic writes of binary files and does not require Python. macOS and Linux retain the Python 3 writer. Rendering and PNG compression run entirely in the plugin.
 
 ## Usage
 
@@ -69,9 +69,11 @@ SVG support matches the original md2other: **Word retains SVG vector resources; 
 
 ## Images and permissions
 
-Required permissions are `project.read`, `editor.read`, `project.write`, and `process:python3`. The project must be trusted, and an IDE-approved Python 3 runtime must be installed. Binary writes use a fixed script with no shell or network access. The helper verifies that the destination is still inside the current project, refuses to overwrite symbolic links, and atomically replaces the file through a temporary file.
+Required permissions are `project.read`, `editor.read`, and `project.write`. The project must be trusted. For PDF, PNG, and DOCX, approve the platform-specific optional process permission in Settings › Plugins: `process:powershell.exe` on Windows, or `process:python3` on macOS/Linux. Windows uses the operating system's PowerShell; installing or configuring Python is unnecessary. After upgrading an older Windows installation, grant the new PowerShell permission even if the old Python permission was selected. HTML does not require either process permission.
 
-Network-image permissions are optional. For HTTPS images, the IDE asks for authorization per host. Unencrypted external HTTP images require an exact host in **Allowed HTTP image host** and the corresponding permission. Images outside the project and unapproved network addresses remain subject to IDE boundaries; a visible placeholder is used when permission is unavailable. The plugin does not bypass these permissions through Python.
+Binary writes use a fixed script with no network access. Paths and file contents are passed only as data, never inserted into executable code. The helper checks the project boundary, refuses symbolic links and Windows junctions, and atomically replaces the file through a temporary file. Existing output still requires the normal overwrite confirmation.
+
+Network-image permissions are optional. For HTTPS images, the IDE asks for authorization per host. Unencrypted external HTTP images require an exact host in **Allowed HTTP image host** and the corresponding permission. Images outside the project and unapproved network addresses remain subject to IDE boundaries; a visible placeholder is used when permission is unavailable. The binary writer does not bypass these permissions.
 
 Image paths support relative paths, absolute paths within the project, file URIs, UTF-8 percent encoding, spaces, and plus signs. Network downloads use at most four concurrent requests, a 10-second transfer limit per image, and a 30-second transfer limit per batch; time spent waiting for host authorization is excluded. Original images are limited to 15 MiB each and resources to 32 MiB in total. Raster images also have dimension and decoded-memory safeguards.
 
@@ -85,7 +87,7 @@ Requires Rust, the `wasm32-wasip2` target, and an `openidea-plugin` tool compati
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.2.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.3.oiplugin
 
 Development directories can be registered with `openidea-plugin link`, followed by a rescan/reload in the IDE plugin settings. Unsigned packages support local installation. Standalone signed packages require the market index to contain the registered `treedeep` publisher public key.
 
@@ -221,4 +223,4 @@ The official community repository requires publisher IDs without dots. The first
 
 Initial community release: https://github.com/treedeepc/openidea-markdown-exporter/releases/tag/v0.2.0
 
-Community registration: https://github.com/l0ng-ai/openidea-plugins. **`process:python3` is a high-risk permission** that requires explicit IDE authorization. This plugin uses it only for atomic binary-file writes through a fixed script in a trusted project; the script does not use a shell or fetch network content.
+Community registration: https://github.com/l0ng-ai/openidea-plugins. **Process permissions require explicit IDE authorization.** Approve `process:powershell.exe` on Windows or `process:python3` on macOS/Linux. The plugin uses the approved program only for a fixed atomic binary writer within the trusted project, without network access.

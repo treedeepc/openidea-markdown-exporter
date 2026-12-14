@@ -1,0 +1,2 @@
+# Development-only independent PDF verification; not a plugin runtime dependency.
+pypdf==7.3.1

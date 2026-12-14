@@ -6,13 +6,43 @@ or configure the installed IDE. These files are not included in the plugin packa
 
 ## Prerequisites and command
 
-On macOS, use the existing official SDK checkout, Rust/Cargo, /usr/bin/python3,
-Pillow, qpdf, and the Apple Swift/PDFKit tools. Build the plugin before this test.
+Use the existing official SDK checkout, Rust/Cargo, and a Python 3.11+ interpreter
+for this development runner. On Windows, install the pinned pypdf development
+requirement from `requirements-windows.txt` in that test environment; it independently
+checks PDF text, table rows, and the nested outline. Build the plugin before this test. The Windows
+plugin itself does not require Python; the isolated host invokes the operating
+system's PowerShell with the production fixed script. On macOS, the additional
+artifact checks use /usr/bin/python3, Pillow, qpdf, and Apple Swift/PDFKit.
 The output directory must be new; the runner never removes existing data.
 
 ~~~sh
 python3 tools/wasi-smoke/run.py --output /tmp/mdgo-wasi-smoke-review
 ~~~
+
+On Windows, pass a fresh output path containing spaces and Chinese characters
+to exercise the actual component boundary:
+
+~~~powershell
+python -m venv target\wasi-smoke-env
+.\target\wasi-smoke-env\Scripts\python.exe -m pip install -r tools\wasi-smoke\requirements-windows.txt
+.\target\wasi-smoke-env\Scripts\python.exe tools/wasi-smoke/run.py --output "target/wasi Windows 中文" --target-dir "target/wasi-harness"
+~~~
+
+Use `--cargo` if Cargo is not on the runner's PATH. `--harness-exe` can reuse a
+matching previously built harness without recompiling. The runner snapshots the
+component and records its hash and the actual harness executable. The development
+test never reads or changes the installed IDE's authorization records.
+
+The fixed Windows writer also has a small direct system-PowerShell regression:
+
+~~~powershell
+.\target\wasi-smoke-env\Scripts\python.exe tools/wasi-smoke/verify-windows-writer.py --output "target/writer Windows 中文"
+~~~
+
+It checks binary fidelity, literal Unicode/space/metacharacter paths, replacement,
+nested destinations, and rejection of outside paths, invalid data, directories,
+and junctions. File-symlink checks are explicitly marked unavailable when Windows
+requires privileges that the test process does not have.
 
 The SDK checkout is discovered under Cargo's Git cache, or can be selected with
 --sdk-root /path/to/openidea-at-d63a0b9. Missing Cargo dependencies fail offline
@@ -36,9 +66,13 @@ cells, extra cells, a caption, and an end-of-document marker:
 - Existing DOCX output: rejecting overwrite preserves a sentinel; accepting
   overwrite produces a new valid document. Exactly two confirmations are expected.
 
-Pillow fully decodes every PNG and checks resolution metadata and nonwhite content;
-all PNG chunk CRCs are checked. qpdf and PDFKit independently open the PDF and
-verify its pages, Chinese text, final marker, and bookmark root. Python's ZIP and
+The native png decoder fully decodes every PNG and checks resolution metadata
+and nonwhite content; Python also checks every PNG chunk CRC. The native lopdf
+parser reads PDF page contents, text drawing operations, and heading bookmarks.
+On Windows, pypdf independently verifies the exact end marker, all 55 Chinese
+table rows, and the two-level outline; its version and the PDF SHA-256 are recorded.
+On macOS, Pillow, qpdf, and PDFKit provide additional independent image/PDF checks,
+including Chinese text and the final marker. Python's ZIP and
 XML parsers validate DOCX parts, hyperlinks, TOC, table metadata, text preservation,
 and both image formats.
 
@@ -51,12 +85,13 @@ that these fixtures ran under the enforced limits. Public runtime APIs do not ex
 peak linear-memory use or exact consumed fuel, and the reports do not invent them.
 Compilation time is recorded separately from export command duration.
 
-Only project.read, editor.read, project.write, and process:python3 are granted
-inside this isolated test runtime. Project reading and existence checks use the
-official runtime's project sandbox. The test host accepts only the current plugin's
-exact fixed binary-writer script, the four expected Python arguments, an empty added
-environment, /usr/bin/python3, and the test root as both working directory and
-output parent. It rejects output symlinks. Unused host operations return an explicit
+Only project.read, editor.read, project.write, and the current platform's writer
+permission are granted inside this isolated test runtime: process:powershell.exe
+on Windows or process:python3 on macOS. Project reading and existence checks use
+the official runtime's project sandbox. The test host accepts only the exact
+production fixed script and arguments, an empty added environment, the system
+PowerShell (Windows) or /usr/bin/python3 (macOS), and the test root as both working
+directory and output parent. It rejects output symlinks. Unused host operations return an explicit
 error or panic if unexpectedly called; no generic success mock substitutes for them.
 
 This is actual WASM runtime and output validation, **not IDE installation, trust

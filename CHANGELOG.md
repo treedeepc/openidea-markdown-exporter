@@ -1,3 +1,12 @@
+# 0.2.3 · 2026-12-14
+
+## Windows binary exports
+
+- Fix PDF, PNG, and Word exports failing on Windows when `python3` is unavailable or its old process approval points to a missing executable. Windows now writes generated binary files through the system PowerShell; Python is not required on Windows.
+- Declare platform-specific process permissions as optional. Grant `process:powershell.exe` in the IDE on Windows, or `process:python3` on macOS/Linux. HTML exports do not require either process permission.
+- Pass paths and binary content as data to a fixed writer script. Preserve project-boundary checks, overwrite confirmation, rejection of symbolic links and Windows junctions, and temporary-file atomic writes. Chinese names, spaces, and literal command characters are supported without inserting filenames into executable code.
+- Preserve PNG long-image and paginated modes, PDF heading outlines, Word automatic tables of contents, and English/Chinese plugin descriptions and release notes.
+
 # 0.2.2 · 2026-12-14
 
 ## English and Simplified Chinese

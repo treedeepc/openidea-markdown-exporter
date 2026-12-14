@@ -1,6 +1,6 @@
 id = "treedeep.mdgo"
 name = "Markdown Exporter"
-version = "0.2.2"
+version = "0.2.3"
 description-file = "README.md"
 change-notes-file = "CHANGELOG.md"
 description = "Export Markdown as PDF with outline navigation, PNG long images or pages, editable Word with a table of contents, or offline HTML."
@@ -13,12 +13,13 @@ engines.openidea = "^1.22"
 wasm = "dist/plugin.wasm"
 
 [capabilities]
-required = ["project.read", "editor.read", "project.write", "process:python3"]
-optional = ["net:ask", "net.http:setting:httpImageHost"]
+required = ["project.read", "editor.read", "project.write"]
+optional = ["process:powershell.exe", "process:python3", "net:ask", "net.http:setting:httpImageHost"]
 
 [capabilities.reasons]
-"project.write" = "Write exported HTML beside the Markdown source inside the open project."
-"process:python3" = "Write binary PDF, PNG and DOCX beside Markdown in a trusted project using an atomic Python helper; no network or shell."
+"project.write" = "Write exported files beside the Markdown source inside the open project."
+"process:powershell.exe" = "On Windows, use the system PowerShell to atomically save generated PDF, PNG and DOCX files inside the trusted project. Fixed script; paths and bytes are data, with no network access."
+"process:python3" = "On macOS and Linux, use Python 3 to atomically save generated PDF, PNG and DOCX files inside the trusted project. Fixed script; no network or shell."
 "net:ask" = "Download Markdown images from HTTPS hosts after the IDE asks for each host."
 "net.http:setting:httpImageHost" = "Download images from the explicitly configured HTTP host; HTTPS is preferred."
 

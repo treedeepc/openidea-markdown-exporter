@@ -8,7 +8,7 @@
 
 **插件 ID：treedeep.mdgo**
 
-**版本：0.2.2 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
+**版本：0.2.3 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
 
 **源码：** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -16,7 +16,7 @@
 
 将 Markdown 导出为 **带目录导航（层级标题书签）的 PDF**、**PNG 长图或分页图片**、**带自动目录的可编辑 Word 文档**，或离线 HTML。插件介绍、更新日志、原生导出菜单和设置文案支持英文与简体中文，并随 IDE 语言切换。
 
-PDF、PNG、Word 以原 md2other 的实际实现为功能基准，使用共享的富文本模型。转换在本机进行，不需要 Chrome、Pandoc、Office、Java 或在线转换服务。Python 3 仅用于经过 IDE 授权的二进制原子写入。
+PDF、PNG、Word 以原 md2other 的实际实现为功能基准，使用共享的富文本模型。转换在本机进行，不需要 Chrome、Pandoc、Office、Java 或在线转换服务。Windows 使用系统自带的 PowerShell 完成经过 IDE 授权的二进制原子写入，不需要安装 Python；macOS 和 Linux 保留 Python 3 写入方式。渲染和 PNG 压缩均在插件内部完成。
 
 ## 使用
 
@@ -69,9 +69,11 @@ SVG 与原 md2other 的支持范围一致：**Word 保留 SVG 矢量资源；PDF
 
 ## 图片和权限
 
-必需权限为 project.read、editor.read、project.write、process:python3。项目需受信任，并安装可由 IDE 批准的 Python 3。二进制写入使用固定脚本、无 Shell、无网络，检查目标仍在当前项目内，拒绝覆盖符号链接并以临时文件原子替换。
+必需权限为 `project.read`、`editor.read`、`project.write`，且项目需受信任。导出 PDF、PNG、DOCX 时，请在“设置 › 插件”中授予当前平台的可选进程权限：Windows 为 `process:powershell.exe`，macOS/Linux 为 `process:python3`。Windows 使用系统自带 PowerShell，无需安装或配置 Python。旧版 Windows 插件升级后，即使之前勾选了 Python 权限，也需要正式授予新的 PowerShell 权限。HTML 导出不需要这两项进程权限。
 
-网络图片权限为可选。HTTPS 图片由 IDE 按主机请求授权；普通外网 HTTP 图片需在“允许的 HTTP 图片主机”中明确填写主机并授予相应权限。项目外图片和未批准的网络地址仍遵守 IDE 边界；没有授权时使用可见占位提示。插件不会通过 Python 绕过这些权限。
+二进制写入使用固定脚本，不访问网络。路径和文件内容仅作为数据传入，不拼接到可执行代码。写入器检查项目边界，拒绝符号链接和 Windows 目录联接，并通过临时文件原子替换；已有输出仍需确认覆盖。
+
+网络图片权限为可选。HTTPS 图片由 IDE 按主机请求授权；普通外网 HTTP 图片需在“允许的 HTTP 图片主机”中明确填写主机并授予相应权限。项目外图片和未批准的网络地址仍遵守 IDE 边界；没有授权时使用可见占位提示。二进制写入器不会绕过这些权限。
 
 图片路径支持相对路径、项目内绝对路径、file URI、UTF-8 百分号编码、空格与加号。网络图片最多四路，单图传输 10 秒、批次传输 30 秒；等待用户域名授权不计入传输时间。每张原图最多 15 MiB，累计资源最多 32 MiB；栅格资源另有尺寸和解码内存保护。
 
@@ -85,7 +87,7 @@ OpenIDEA 的 Wasm 运行内存有限。长图最多 30,000 像素高；单个二
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.2.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.3.oiplugin
 
 开发目录仍可通过 openidea-plugin link 注册，然后在 IDE 的插件设置中重新扫描／重载。无签名包用于本地安装；独立签名包需要市场索引已登记 treedeep 的发布者公钥。
 
@@ -221,4 +223,4 @@ SOFTWARE.
 
 GitHub Release： https://github.com/treedeepc/openidea-markdown-exporter/releases/tag/v0.2.0
 
-官方社区登记见 https://github.com/l0ng-ai/openidea-plugins 。**`process:python3` 是高风险权限**，IDE 会要求用户明确授权；本插件仅在受信任项目内使用固定脚本原子写入二进制文件，脚本不通过 Shell 运行或获取网络内容。
+官方社区登记见 https://github.com/l0ng-ai/openidea-plugins 。**进程权限需要用户在 IDE 中明确授权。** Windows 授予 `process:powershell.exe`，macOS/Linux 授予 `process:python3`。本插件仅通过批准的程序，在受信任项目内使用固定脚本原子写入二进制文件，不获取网络内容。
