@@ -27,7 +27,7 @@ Remote images require permission to access their hosts. The exported document sh
 
 Enable the watermark in Export Settings. Enter a line of text or choose Image and import a PNG or JPEG from the current project (up to 4 MiB, 8 megapixels and 8192 pixels per side). One image is stored locally across projects and can be removed at any time.
 
-Choose the direction, size, opacity, and centered or tiled placement. Tiled density ranges from Sparse (2) to Standard (6), Dense (12) or Extra dense (24) per A4 page. Watermarks repeat on pages and along long images. Word puts them behind the body using a header, so opaque content can cover them. HTML remains unmarked.
+Choose the direction, opacity and placement. Tiled mode targets 2, 6, 12 or 24 copies per A4 page. Watermark size is independent of tile density. Text targets 12, 20 or 32 pt and images target a long edge of 120, 200 or 320 pt. Fewer copies are placed to avoid overlap. Very long lines and short images scale to fit the page. Watermarks repeat on pages and along long images. Word puts them behind the body using a header, so opaque content can cover them. HTML remains unmarked.
 
 ## Export through MCP
 

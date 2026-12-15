@@ -89,7 +89,7 @@ pub(crate) fn remove() -> Result<(), Error> {
     host::storage::delete(KEY)
 }
 
-fn text(value: &str) -> Result<Pixmap, String> {
+fn text(value: &str) -> Result<(Pixmap, f32), String> {
     let value = value.trim();
     if value.is_empty() || value.chars().count() > 48 || value.chars().any(char::is_control) {
         return Err("请在导出设置里填写 1 至 48 个字符的单行水印文字".into());
@@ -141,12 +141,16 @@ fn text(value: &str) -> Result<Pixmap, String> {
             None,
         );
     }
-    Ok(pix)
+    Ok((pix, em * scale))
 }
 
 pub(crate) struct Mark {
     pub asset: ImageAsset,
-    size: f32,
+    // Physical dimensions are chosen before arranging copies. The grid never sets the font size.
+    points_per_pixel: f32,
+    size_ratio: f32,
+    source_size: (f32, f32),
+    rotation: (f32, f32),
     grid: (usize, usize),
 }
 
@@ -157,6 +161,7 @@ pub(crate) fn configured(
     if !options["enabled"].as_bool().unwrap_or(false) {
         return Ok(None);
     }
+    let mut pixels_per_em = None;
     let src = if let Some(bytes) = custom {
         image(bytes).map_err(Error::Invalid)?
     } else if options["type"] == "Image" {
@@ -166,7 +171,9 @@ pub(crate) fn configured(
             .map_err(|_| Error::Invalid("请重新导入水印图片".into()))?;
         Pixmap::decode_png(&bytes).map_err(|_| Error::Invalid("请重新导入水印图片".into()))?
     } else {
-        text(options["text"].as_str().unwrap_or("")).map_err(Error::Invalid)?
+        let (pix, em) = text(options["text"].as_str().unwrap_or("")).map_err(Error::Invalid)?;
+        pixels_per_em = Some(em);
+        pix
     };
     let angle: f32 = match options["direction"].as_str() {
         Some("Horizontal") => 0.,
@@ -176,9 +183,9 @@ pub(crate) fn configured(
     };
     let opacity = options["opacity"].as_u64().unwrap_or(15).clamp(5, 100);
     let size = match options["size"].as_str() {
-        Some("Small") => 0.30,
-        Some("Large") => 0.78,
-        _ => 0.54,
+        Some("Small") => 12.,
+        Some("Large") => 32.,
+        _ => 20.,
     };
     let (s, c) = angle.to_radians().sin_cos();
     let (w, h) = (src.width() as f32, src.height() as f32);
@@ -206,7 +213,10 @@ pub(crate) fn configured(
     };
     Ok(Some(Mark {
         asset,
-        size,
+        points_per_pixel: pixels_per_em.map_or(320. / w.max(h), |em| 32. / em),
+        size_ratio: size / 32.,
+        source_size: (w, h),
+        rotation: (s, c),
         grid: if options["placement"] != "Tiled" {
             (1, 1)
         } else {
@@ -224,19 +234,64 @@ impl Mark {
     pub fn positions(&self, height: f32) -> Vec<[f32; 4]> {
         let (cols, rows_per_page) = self.grid;
         let rows = (height / HEIGHT * rows_per_page as f32).round().max(1.) as usize;
-        let (cw, ch) = (WIDTH / cols as f32, height / rows as f32);
-        let (w, h) = (self.asset.width as f32, self.asset.height as f32);
-        let scale = (cw * self.size / w.max(h)).min(ch * 0.85 / h);
-        let (w, h) = (w * scale, h * scale);
-        let mut out = Vec::new();
-        for row in 0..rows {
-            for col in 0..cols {
-                out.push([
-                    (col as f32 + 0.5) * cw - w / 2.,
-                    (row as f32 + 0.5) * ch - h / 2.,
-                    w,
-                    h,
-                ]);
+        let (aw, ah) = (self.asset.width as f32, self.asset.height as f32);
+        // Fit the largest preset once for very short images / very long lines.
+        // Applying the preset ratio last keeps all three choices distinct even when constrained.
+        let scale = self
+            .points_per_pixel
+            .min(WIDTH * 0.94 / aw)
+            .min(height * 0.94 / ah)
+            * self.size_ratio;
+        let (w, h) = (aw * scale, ah * scale);
+        let (sin, cos) = self.rotation;
+        let (ink_w, ink_h) = (
+            self.source_size.0 * scale + 5.,
+            self.source_size.1 * scale + 5.,
+        );
+        // Parallel rotated rectangles can share transparent corners. Test separation
+        // in the original glyph/image axes instead of shrinking into a grid cell.
+        let step = |extent: f32, size: f32, n: usize| {
+            if n <= 1 {
+                0.
+            } else {
+                (extent / n as f32).min((extent - size - 4.).max(0.) / (n - 1) as f32)
+            }
+        };
+        let mut best = (1, 1, 0., 0.);
+        for nx in (1..=cols).rev() {
+            let dx = step(WIDTH, w, nx);
+            for ny in (1..=rows).rev() {
+                if nx * ny <= best.0 * best.1 {
+                    break;
+                }
+                let dy = step(height, h, ny);
+                let separated = (0..nx).all(|i| {
+                    let x = i as f32 * dx;
+                    if x >= w + 5. {
+                        return true;
+                    }
+                    let bound = (ny - 1) as isize;
+                    (-bound..=bound).all(|j| {
+                        let y = j as f32 * dy;
+                        (i == 0 && j == 0)
+                            || y.abs() >= h + 5.
+                            || (x * cos + y * sin).abs() >= ink_w
+                            || (-x * sin + y * cos).abs() >= ink_h
+                    })
+                });
+                if separated {
+                    best = (nx, ny, dx, dy);
+                    break;
+                }
+            }
+        }
+        let (nx, ny, dx, dy) = best;
+        let left = (WIDTH - w - (nx - 1) as f32 * dx) * 0.5;
+        let top = (height - h - (ny - 1) as f32 * dy) * 0.5;
+        let mut out = Vec::with_capacity(nx * ny);
+        for row in 0..ny {
+            for col in 0..nx {
+                out.push([left + col as f32 * dx, top + row as f32 * dy, w, h]);
             }
         }
         out
@@ -275,6 +330,51 @@ pub(crate) fn layout<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn image_presets_use_points_even_in_dense_grids() {
+        let bytes = include_bytes!("../../tests/fixtures/assets/md2other-icon.png");
+        for (size, points) in [("Small", 120.), ("Medium", 200.), ("Large", 320.)] {
+            let options = serde_json::json!({"enabled":true,"type":"Image","direction":"Horizontal","placement":"Tiled","density":"Extra dense","size":size});
+            let mark = configured(&options, Some(bytes)).unwrap().unwrap();
+            let [_, _, w, h] = mark.positions(HEIGHT)[0];
+            assert!((w.max(h) - points).abs() < points * 0.04);
+        }
+    }
+
+    #[test]
+    fn long_png_matches_the_selected_size_across_densities() {
+        let mut options = serde_json::json!({"enabled":true,"text":"导出水印文字大小与显示效果测试","direction":"Up 30°","placement":"Tiled","density":"Extra dense","size":"Large"});
+        let mut images = ImageMap::new();
+        let mut page = layout(&[], &mut images, true, configured(&options, None).unwrap()).unwrap();
+        let height = 3987.8 * 72. / 150.;
+        page.pages[0].height = height;
+        page.pages[0].items.clear();
+        let mark = configured(&options, None).unwrap().unwrap();
+        let positions = mark.positions(height);
+        options["density"] = serde_json::json!("Sparse");
+        assert_eq!(
+            positions[0][2],
+            configured(&options, None)
+                .unwrap()
+                .unwrap()
+                .positions(height)[0][2]
+        );
+        for [x, y, width, height] in positions {
+            page.pages[0].items.push(Primitive::Image {
+                source: SOURCE.into(),
+                alt: String::new(),
+                x,
+                y,
+                width,
+                height,
+            });
+        }
+        let out = super::super::render_png(&page, 150, false).unwrap();
+        let img = image::load_from_memory(&out[0]).unwrap().to_rgb8();
+        assert_eq!(img.dimensions(), (1241, 3988));
+        assert!(img.pixels().any(|p| p[0] < 245));
+    }
+
     #[test]
     fn density_grids_fit_and_scale_for_long_images() {
         for (density, n) in [

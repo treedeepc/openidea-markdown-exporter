@@ -777,6 +777,59 @@ mod tests {
     }
 
     #[test]
+    fn size_setting_changes_real_png_at_high_density() {
+        let h = with_grants();
+        let saved = capture_outputs(&h);
+        h.add_file(p!("/project/size.md"), "");
+        h.select_paths(&[p!("/project/size.md")]);
+        h.set_setting("watermarkEnabled", "true");
+        h.set_setting("watermarkText", r#""导出水印文字大小与显示效果测试""#);
+        h.set_setting("watermarkPlacement", r#""Tiled""#);
+        h.set_setting("watermarkDensity", r#""Extra dense""#);
+        h.set_setting("watermarkDirection", r#""Up 30°""#);
+        let mut widths = Vec::new();
+        let mut main = plugin(&h);
+        for size in ["Small", "Medium", "Large"] {
+            h.set_setting("watermarkSize", &format!(r#""{size}""#));
+            let mark = watermark::configured(&mcp::settings()["watermark"], None)
+                .unwrap()
+                .unwrap();
+            let pos = mark.positions(842.);
+            let w = pos[0][2];
+            assert!((mark.positions(1914.)[0][2] - w).abs() < 0.1);
+            widths.push(w);
+            main.run_command("export-png-pages-150", &h.invocation(), None)
+                .unwrap();
+            let files = saved.borrow();
+            let bytes = &files[p!("/project/size-001.png")];
+            let image = image::load_from_memory(bytes).unwrap().to_rgb8();
+            let [x, y, _, _] = pos[0];
+            let scale = 150. / 72.;
+            let left = (x * scale) as u32;
+            let top = (y * scale) as u32;
+            let mut span = (u32::MAX, 0);
+            for (px, py, pixel) in image.enumerate_pixels() {
+                if px >= left
+                    && py >= top
+                    && px < left + (w * scale) as u32
+                    && py < top + (pos[0][3] * scale) as u32
+                    && pixel[0] < 247
+                {
+                    span.0 = span.0.min(px);
+                    span.1 = span.1.max(px);
+                }
+            }
+            let actual = span.1.saturating_sub(span.0);
+            println!("{size} width={actual}px copies={}", pos.len());
+            assert!(actual as f32 > w * scale * 0.88);
+            if let Some(dir) = std::env::var_os("MDGO_TEST_SAMPLE_DIR") {
+                std::fs::write(Path::new(&dir).join(format!("size-{size}.png")), bytes).unwrap();
+            }
+        }
+        assert!(widths[0] > 140. && widths[1] > widths[0] * 1.6 && widths[2] > widths[1] * 1.5);
+    }
+
+    #[test]
     fn imported_image_works_for_settings_and_mcp_and_removal_fails_closed() {
         use openidea_plugin::McpProvider;
         let h = test_host(&[

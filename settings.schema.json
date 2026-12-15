@@ -47,7 +47,17 @@
         "Text",
         "Image"
       ],
-      "description": "For Image, import a PNG or JPEG from the current project below. One local image is shared across projects."
+      "description": "For Image, import a PNG or JPEG from the current project below. One local image is shared across projects.",
+      "enumOptions": [
+        {
+          "value": "Text",
+          "label": "Text"
+        },
+        {
+          "value": "Image",
+          "label": "Image"
+        }
+      ]
     },
     "watermarkText": {
       "type": "string",
@@ -70,6 +80,24 @@
         "Up 30°",
         "Down 30°",
         "Vertical"
+      ],
+      "enumOptions": [
+        {
+          "value": "Horizontal",
+          "label": "Horizontal"
+        },
+        {
+          "value": "Up 30°",
+          "label": "Up 30°"
+        },
+        {
+          "value": "Down 30°",
+          "label": "Down 30°"
+        },
+        {
+          "value": "Vertical",
+          "label": "Vertical"
+        }
       ]
     },
     "watermarkSize": {
@@ -81,7 +109,22 @@
         "Small",
         "Medium",
         "Large"
-      ]
+      ],
+      "enumOptions": [
+        {
+          "value": "Small",
+          "label": "Small"
+        },
+        {
+          "value": "Medium",
+          "label": "Medium"
+        },
+        {
+          "value": "Large",
+          "label": "Large"
+        }
+      ],
+      "description": "Text targets 12, 20 or 32 pt. Image long edges target 120, 200 or 320 pt. Short pages and very long lines may scale down."
     },
     "watermarkOpacity": {
       "type": "string",
@@ -107,6 +150,16 @@
       "enum": [
         "Centered",
         "Tiled"
+      ],
+      "enumOptions": [
+        {
+          "value": "Centered",
+          "label": "Centered"
+        },
+        {
+          "value": "Tiled",
+          "label": "Tiled"
+        }
       ]
     },
     "watermarkDensity": {
@@ -124,7 +177,25 @@
         "key": "watermarkPlacement",
         "equals": "Tiled"
       },
-      "description": "A4 grids (columns × rows): 1 × 2, 2 × 3, 3 × 4 or 4 × 6. Long images adapt to their height."
+      "description": "Target 2, 6, 12 or 24 copies per A4 page. Long images adapt to their height. Fewer copies are used to prevent overlap.",
+      "enumOptions": [
+        {
+          "value": "Sparse",
+          "label": "Sparse"
+        },
+        {
+          "value": "Standard",
+          "label": "Standard"
+        },
+        {
+          "value": "Dense",
+          "label": "Dense"
+        },
+        {
+          "value": "Extra dense",
+          "label": "Extra dense"
+        }
+      ]
     }
   }
 }

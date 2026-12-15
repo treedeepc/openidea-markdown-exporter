@@ -1,3 +1,7 @@
+# 0.2.6 · 2026-12-15
+
+- Watermark size is independent of tile density. Text targets 12, 20 or 32 pt and images target a long edge of 120, 200 or 320 pt. Fewer copies are placed to avoid overlap. Very long lines and short images scale to fit the page.
+
 # 0.2.5 · 2026-12-15
 
 ## Plugin overview

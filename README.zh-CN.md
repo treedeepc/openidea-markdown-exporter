@@ -8,7 +8,7 @@
 
 **插件 ID：treedeep.mdgo**
 
-**版本：0.2.5 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
+**版本：0.2.6 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
 
 **源码：** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -23,7 +23,7 @@ PDF、PNG、Word 以原 md2other 的实际实现为功能基准，使用共享�
 
 在“导出设置”中开启水印，输入单行文字，或选择图片模式并点击“导入水印图片…”。从当前项目选择 PNG 或 JPEG（最多 4 MiB、800 万像素、最长边 8192 像素）。图片保存在本机插件存储中，所有项目共用一张，可随时移除。
 
-可调整方向、大小、不透明度和居中或平铺方式。选择平铺后可设置水印密度，每张 A4 页可选稀疏（2 个）、标准（6 个）、密集（12 个）或超密（24 个）。PDF 和分页 PNG 逐页显示水印，长图分段重复。Word 将水印放在页眉的正文下方，图片或不透明背景可能遮挡水印。HTML 不加水印。
+可调整方向、不透明度和排列方式。平铺密度每张 A4 页目标为 2、6、12 或 24 个。水印大小独立于平铺密度。文字小、中、大分别为 12、20、32 磅，图片长边分别为 120、200、320 磅。空间不足时减少平铺数量，超长文字和短图按页面边界等比缩小。 PDF 和分页 PNG 逐页显示水印，长图分段重复。Word 将水印放在页眉的正文下方，图片或不透明背景可能遮挡水印。HTML 不加水印。
 
 ## 通过 MCP 导出
 
@@ -106,7 +106,7 @@ OpenIDEA 的 Wasm 运行内存有限。长图最多 30,000 像素高；单个二
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.5.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.6.oiplugin
 
 开发目录仍可通过 openidea-plugin link 注册，然后在 IDE 的插件设置中重新扫描／重载。无签名包用于本地安装；独立签名包需要市场索引已登记 treedeep 的发布者公钥。
 

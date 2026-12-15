@@ -60,9 +60,10 @@
   "Opacity": "不透明度",
   "Placement": "排列方式",
   "Tile density": "水印密度",
-  "A4 grids (columns × rows): 1 × 2, 2 × 3, 3 × 4 or 4 × 6. Long images adapt to their height.": "A4 每页的列数 × 行数依次为 1 × 2、2 × 3、3 × 4、4 × 6。长图按高度调整行数。",
   "Sparse": "稀疏",
   "Standard": "标准",
   "Dense": "密集",
-  "Extra dense": "超密"
+  "Extra dense": "超密",
+  "Text targets 12, 20 or 32 pt. Image long edges target 120, 200 or 320 pt. Short pages and very long lines may scale down.": "文字小、中、大分别为 12、20、32 磅，图片长边为 120、200、320 磅。仅在页面过短或文字过长时等比缩小。",
+  "Target 2, 6, 12 or 24 copies per A4 page. Long images adapt to their height. Fewer copies are used to prevent overlap.": "每张 A4 页目标为 2、6、12 或 24 个。长图按高度调整行数。为避免重叠，空间不足时会减少数量。"
 }

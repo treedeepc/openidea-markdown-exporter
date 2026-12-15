@@ -8,7 +8,7 @@
 
 **Plugin ID: treedeep.mdgo**
 
-**Version: 0.2.5 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
+**Version: 0.2.6 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
 
 **Source:** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -23,7 +23,7 @@ PDF, PNG, and Word use a shared rich-text model based on the actual behavior of 
 
 Enable the watermark in Export Settings. Enter a line of text or choose Image and import a PNG or JPEG from the current project (up to 4 MiB, 8 megapixels and 8192 pixels per side). One image is stored locally across projects and can be removed at any time.
 
-Choose the direction, size, opacity, and centered or tiled placement. Tiled density ranges from Sparse (2) to Standard (6), Dense (12) or Extra dense (24) per A4 page. Watermarks repeat on pages and along long images. Word puts them behind the body using a header, so opaque content can cover them. HTML remains unmarked.
+Choose the direction, opacity and placement. Tiled mode targets 2, 6, 12 or 24 copies per A4 page. Watermark size is independent of tile density. Text targets 12, 20 or 32 pt and images target a long edge of 120, 200 or 320 pt. Fewer copies are placed to avoid overlap. Very long lines and short images scale to fit the page. Watermarks repeat on pages and along long images. Word puts them behind the body using a header, so opaque content can cover them. HTML remains unmarked.
 
 ## Export through MCP
 
@@ -106,7 +106,7 @@ Requires Rust, the `wasm32-wasip2` target, and an `openidea-plugin` tool compati
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.5.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.6.oiplugin
 
 Development directories can be registered with `openidea-plugin link`, followed by a rescan/reload in the IDE plugin settings. Unsigned packages support local installation. Standalone signed packages require the market index to contain the registered `treedeep` publisher public key.
 
