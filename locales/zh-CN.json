@@ -65,5 +65,11 @@
   "Dense": "密集",
   "Extra dense": "超密",
   "Text targets 12, 20 or 32 pt. Image long edges target 120, 200 or 320 pt. Short pages and very long lines may scale down.": "文字小、中、大分别为 12、20、32 磅，图片长边为 120、200、320 磅。仅在页面过短或文字过长时等比缩小。",
-  "Target 2, 6, 12 or 24 copies per A4 page. Long images adapt to their height. Fewer copies are used to prevent overlap.": "每张 A4 页目标为 2、6、12 或 24 个。长图按高度调整行数。为避免重叠，空间不足时会减少数量。"
+  "Target 2, 6, 12 or 24 copies per A4 page. Long images adapt to their height. Fewer copies are used to prevent overlap.": "每张 A4 页目标为 2、6、12 或 24 个。长图按高度调整行数。为避免重叠，空间不足时会减少数量。",
+  "Watermark line spacing": "水印行距",
+  "Minimum clear space between tiled lines: 1, 2, 3 or 4 times the text size. Fewer copies are placed when necessary.": "相邻水印行之间至少留出 1、2、3 或 4 倍字号的空白。空间不足时会减少平铺数量。",
+  "Compact": "紧凑（1 倍）",
+  "Normal": "标准（2 倍）",
+  "Wide": "宽松（3 倍）",
+  "Extra wide": "加宽（4 倍）"
 }

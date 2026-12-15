@@ -149,6 +149,7 @@ pub(crate) struct Mark {
     // Physical dimensions are chosen before arranging copies. The grid never sets the font size.
     points_per_pixel: f32,
     size_ratio: f32,
+    line_gap: f32,
     source_size: (f32, f32),
     rotation: (f32, f32),
     grid: (usize, usize),
@@ -215,6 +216,12 @@ pub(crate) fn configured(
         asset,
         points_per_pixel: pixels_per_em.map_or(320. / w.max(h), |em| 32. / em),
         size_ratio: size / 32.,
+        line_gap: match options["lineSpacing"].as_str() {
+            Some("Compact") => 1.,
+            Some("Wide") => 3.,
+            Some("Extra wide") => 4.,
+            _ => 2.,
+        },
         source_size: (w, h),
         rotation: (s, c),
         grid: if options["placement"] != "Tiled" {
@@ -244,10 +251,11 @@ impl Mark {
             * self.size_ratio;
         let (w, h) = (aw * scale, ah * scale);
         let (sin, cos) = self.rotation;
-        let (ink_w, ink_h) = (
-            self.source_size.0 * scale + 5.,
-            self.source_size.1 * scale + 5.,
-        );
+        // Measure whitespace perpendicular to the baseline, even when both
+        // column and row offsets contribute to the distance between lines.
+        let unit = 32. * scale / self.points_per_pixel;
+        let ink_w = self.source_size.0 * scale + unit;
+        let ink_h = self.source_size.1 * scale + unit * self.line_gap;
         // Parallel rotated rectangles can share transparent corners. Test separation
         // in the original glyph/image axes instead of shrinking into a grid cell.
         let step = |extent: f32, size: f32, n: usize| {
@@ -267,14 +275,10 @@ impl Mark {
                 let dy = step(height, h, ny);
                 let separated = (0..nx).all(|i| {
                     let x = i as f32 * dx;
-                    if x >= w + 5. {
-                        return true;
-                    }
                     let bound = (ny - 1) as isize;
                     (-bound..=bound).all(|j| {
                         let y = j as f32 * dy;
                         (i == 0 && j == 0)
-                            || y.abs() >= h + 5.
                             || (x * cos + y * sin).abs() >= ink_w
                             || (-x * sin + y * cos).abs() >= ink_h
                     })
@@ -330,6 +334,38 @@ pub(crate) fn layout<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tilted_lines_keep_clear_space_even_between_adjacent_columns() {
+        for direction in ["Up 30°", "Down 30°", "Vertical", "Horizontal"] {
+            let mut last = usize::MAX;
+            for (spacing, gap) in [
+                ("Compact", 32.),
+                ("Normal", 64.),
+                ("Wide", 96.),
+                ("Extra wide", 128.),
+            ] {
+                let options = serde_json::json!({"enabled":true,"text":"导出水印文字大小与显示效果测试","direction":direction,"placement":"Tiled","density":"Extra dense","size":"Large","lineSpacing":spacing});
+                let mark = configured(&options, None).unwrap().unwrap();
+                let pos = mark.positions(HEIGHT);
+                assert!(pos.len() <= last);
+                last = pos.len();
+                let (s, c) = mark.rotation;
+                for (i, a) in pos.iter().enumerate() {
+                    for b in &pos[i + 1..] {
+                        let (x, y) = (b[0] - a[0], b[1] - a[1]);
+                        let scale = a[2] / mark.asset.width as f32;
+                        let across = (x * c + y * s).abs() - mark.source_size.0 * scale;
+                        let clear = (-x * s + y * c).abs() - mark.source_size.1 * scale;
+                        assert!(
+                            across >= 31.99 || clear + 0.01 >= gap,
+                            "{direction} {spacing} {clear}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn image_presets_use_points_even_in_dense_grids() {
         let bytes = include_bytes!("../../tests/fixtures/assets/md2other-icon.png");

@@ -196,6 +196,41 @@
           "label": "Extra dense"
         }
       ]
+    },
+    "watermarkLineSpacing": {
+      "type": "string",
+      "title": "Watermark line spacing",
+      "group": "Watermark",
+      "description": "Minimum clear space between tiled lines: 1, 2, 3 or 4 times the text size. Fewer copies are placed when necessary.",
+      "default": "Normal",
+      "enum": [
+        "Compact",
+        "Normal",
+        "Wide",
+        "Extra wide"
+      ],
+      "enumOptions": [
+        {
+          "value": "Compact",
+          "label": "Compact"
+        },
+        {
+          "value": "Normal",
+          "label": "Normal"
+        },
+        {
+          "value": "Wide",
+          "label": "Wide"
+        },
+        {
+          "value": "Extra wide",
+          "label": "Extra wide"
+        }
+      ],
+      "when": {
+        "key": "watermarkPlacement",
+        "equals": "Tiled"
+      }
     }
   }
 }

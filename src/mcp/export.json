@@ -97,6 +97,16 @@
             "Dense",
             "Extra dense"
           ]
+        },
+        "lineSpacing": {
+          "type": "string",
+          "enum": [
+            "Compact",
+            "Normal",
+            "Wide",
+            "Extra wide"
+          ],
+          "description": "Minimum gap across tiled lines, independent of direction. Normal leaves two ems of clear space."
         }
       },
       "additionalProperties": false

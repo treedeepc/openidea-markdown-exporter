@@ -16,6 +16,7 @@ pub(super) fn settings() -> Value {
             "direction":string("watermarkDirection","Up 30°"),
             "size":string("watermarkSize","Medium"),
             "opacity":string("watermarkOpacity","15%").trim_end_matches('%').parse::<u8>().unwrap_or(15),
+            "lineSpacing":string("watermarkLineSpacing","Normal"),
             "density":string("watermarkDensity","Standard"),
             "placement":string("watermarkPlacement","Centered")
         }
