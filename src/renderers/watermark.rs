@@ -242,60 +242,86 @@ impl Mark {
         let (cols, rows_per_page) = self.grid;
         let rows = (height / HEIGHT * rows_per_page as f32).round().max(1.) as usize;
         let (aw, ah) = (self.asset.width as f32, self.asset.height as f32);
-        // Fit the largest preset once for very short images / very long lines.
-        // Applying the preset ratio last keeps all three choices distinct even when constrained.
-        let scale = self
-            .points_per_pixel
-            .min(WIDTH * 0.94 / aw)
-            .min(height * 0.94 / ah)
-            * self.size_ratio;
-        let (w, h) = (aw * scale, ah * scale);
-        let (sin, cos) = self.rotation;
-        // Measure whitespace perpendicular to the baseline, even when both
-        // column and row offsets contribute to the distance between lines.
-        let unit = 32. * scale / self.points_per_pixel;
-        let ink_w = self.source_size.0 * scale + unit;
-        let ink_h = self.source_size.1 * scale + unit * self.line_gap;
-        // Parallel rotated rectangles can share transparent corners. Test separation
-        // in the original glyph/image axes instead of shrinking into a grid cell.
-        let step = |extent: f32, size: f32, n: usize| {
-            if n <= 1 {
-                0.
-            } else {
-                (extent / n as f32).min((extent - size - 4.).max(0.) / (n - 1) as f32)
-            }
-        };
-        let mut best = (1, 1, 0., 0.);
-        for nx in (1..=cols).rev() {
-            let dx = step(WIDTH, w, nx);
-            for ny in (1..=rows).rev() {
-                if nx * ny <= best.0 * best.1 {
-                    break;
-                }
-                let dy = step(height, h, ny);
-                let separated = (0..nx).all(|i| {
-                    let x = i as f32 * dx;
-                    let bound = (ny - 1) as isize;
-                    (-bound..=bound).all(|j| {
-                        let y = j as f32 * dy;
-                        (i == 0 && j == 0)
-                            || (x * cos + y * sin).abs() >= ink_w
-                            || (-x * sin + y * cos).abs() >= ink_h
-                    })
-                });
-                if separated {
-                    best = (nx, ny, dx, dy);
-                    break;
-                }
-            }
+        if self.grid == (1, 1) {
+            let scale = self
+                .points_per_pixel
+                .min(WIDTH * 0.94 / aw)
+                .min(height * 0.94 / ah)
+                * self.size_ratio;
+            let (w, h) = (aw * scale, ah * scale);
+            let count = rows.min(((height + 4.) / (h + 4.)).floor().max(1.) as usize);
+            return (0..count)
+                .map(|i| {
+                    [
+                        (WIDTH - w) * 0.5,
+                        (i as f32 + 0.5) * height / count as f32 - h * 0.5,
+                        w,
+                        h,
+                    ]
+                })
+                .collect();
         }
-        let (nx, ny, dx, dy) = best;
-        let left = (WIDTH - w - (nx - 1) as f32 * dx) * 0.5;
-        let top = (height - h - (ny - 1) as f32 * dy) * 0.5;
-        let mut out = Vec::with_capacity(nx * ny);
-        for row in 0..ny {
-            for col in 0..nx {
-                out.push([left + col as f32 * dx, top + row as f32 * dy, w, h]);
+        // A tiled stamp keeps its physical size even when it crosses a page edge.
+        let scale = self.points_per_pixel * self.size_ratio;
+        let unit = 32. * self.size_ratio;
+        let (sin, cos) = self.rotation;
+        // Transpose vertical text so the same traversal works for every direction.
+        let vertical = cos.abs() < 0.001;
+        let (width, height, w, h, c, s, columns, lines, page_height) = if vertical {
+            (
+                height,
+                WIDTH,
+                ah * scale,
+                aw * scale,
+                1.,
+                0.,
+                rows_per_page,
+                cols,
+                WIDTH,
+            )
+        } else {
+            (
+                WIDTH,
+                height,
+                aw * scale,
+                ah * scale,
+                cos,
+                sin,
+                cols,
+                rows_per_page,
+                HEIGHT,
+            )
+        };
+        let along = ((if vertical { HEIGHT } else { WIDTH }) / columns as f32)
+            .max(self.source_size.0 * scale + unit);
+        let across = (page_height / lines as f32 * c * 0.85)
+            .max(self.source_size.1 * scale + unit * self.line_gap);
+        let dx = along * c;
+        let dy = across / c;
+        // Repeat along the baseline, then translate parallel rows. Include partial
+        // stamps at both ends without moving the first or last row inward.
+        let x0 = (width - w) * 0.5
+            + if columns % 2 == 0 && dx <= width * 0.5 {
+                dx * 0.5
+            } else {
+                0.
+            };
+        let y0 = (height - h) * 0.5
+            + if lines % 2 == 0 && dy <= height * 0.5 {
+                dy * 0.5
+            } else {
+                0.
+            };
+        let visible = |origin: f32, size: f32, limit: f32, step: f32| {
+            ((-size - origin) / step).floor() as i32 + 1..((limit - origin) / step).ceil() as i32
+        };
+        let mut out = Vec::new();
+        for i in visible(x0, w, width, dx) {
+            let x = x0 + i as f32 * dx;
+            let base = y0 + i as f32 * along * s;
+            for j in visible(base, h, height, dy) {
+                let y = base + j as f32 * dy;
+                out.push(if vertical { [y, x, h, w] } else { [x, y, w, h] });
             }
         }
         out
@@ -421,10 +447,10 @@ mod tests {
         ] {
             let mut options = serde_json::json!({"enabled":true,"text":"审阅","placement":"Tiled","density":density,"size":"Large"});
             let mark = configured(&options, None).unwrap().unwrap();
-            assert_eq!(mark.positions(HEIGHT).len(), n);
-            assert_eq!(mark.positions(HEIGHT * 2.).len(), 2 * n);
+            assert!(mark.positions(HEIGHT).len() >= n);
+            assert!(mark.positions(HEIGHT * 2.).len() >= 2 * n);
             for [x, y, w, h] in mark.positions(118.) {
-                assert!(x >= 0. && y >= 0. && x + w <= WIDTH && y + h <= 118.)
+                assert!(x < WIDTH && y < 118. && x + w > 0. && y + h > 0.)
             }
             options["placement"] = serde_json::json!("Centered");
             assert_eq!(

@@ -124,7 +124,7 @@
           "label": "Large"
         }
       ],
-      "description": "Text targets 12, 20 or 32 pt. Image long edges target 120, 200 or 320 pt. Short pages and very long lines may scale down."
+      "description": "Text targets 12, 20 or 32 pt. Image long edges target 120, 200 or 320 pt. Tiled marks are clipped at page edges. Centered marks shrink to fit."
     },
     "watermarkOpacity": {
       "type": "string",

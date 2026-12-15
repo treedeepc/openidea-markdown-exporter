@@ -1,3 +1,7 @@
+# 0.2.8 · 2026-12-15
+
+- Tiled watermarks keep their selected size and repeat past the page edges. The page clips the overflow. Centered watermarks shrink to fit.
+
 # 0.2.7 · 2026-12-15
 
 - Tiled watermarks leave two ems of clear space perpendicular to the text by default. Choose Compact, Normal, Wide or Extra wide in Watermark line spacing.

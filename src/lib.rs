@@ -730,7 +730,7 @@ mod tests {
         for format in ["pdf", "png", "png-pages", "docx", "html"] {
             let mut req = json!({"path":"demo.md","format":format,"dpi":72});
             if format != "html" {
-                req["watermark"] = json!({"placement":"Tiled","opacity":20})
+                req["watermark"] = json!({"placement":"Tiled","opacity":20,"text":"导出水印文字大小与显示效果测试","size":"Large","density":"Extra dense"})
             }
             let result: Value =
                 serde_json::from_str(&main.call("export", &req.to_string(), &ctx).unwrap())
@@ -750,7 +750,7 @@ mod tests {
         assert!(pdf.get_pages().len() >= 2);
         for page in pdf.get_pages().values() {
             let content = pdf.get_page_content(*page).unwrap();
-            assert_eq!(String::from_utf8_lossy(&content).matches(" Do").count(), 6);
+            assert!(String::from_utf8_lossy(&content).matches(" Do").count() >= 6);
         }
         let mut archive =
             zip::ZipArchive::new(std::io::Cursor::new(&files[p!("/project/demo.docx")])).unwrap();
@@ -762,7 +762,14 @@ mod tests {
             .read_to_string(&mut header)
             .unwrap();
         roxmltree::Document::parse(&header).unwrap();
-        assert_eq!(header.matches("<wp:anchor ").count(), 6);
+        assert!(header.matches("<wp:anchor ").count() >= 6);
+        assert!(
+            roxmltree::Document::parse(&header)
+                .unwrap()
+                .descendants()
+                .any(|node| node.has_tag_name("srcRect")
+                    && node.attributes().any(|a| a.value() != "0"))
+        );
         assert!(archive.by_name("word/media/watermark.png").is_ok());
         assert!(files.contains_key(p!("/project/demo-002.png")));
         if let Some(dir) = std::env::var_os("MDGO_TEST_SAMPLE_DIR") {
@@ -803,7 +810,20 @@ mod tests {
             let files = saved.borrow();
             let bytes = &files[p!("/project/size-001.png")];
             let image = image::load_from_memory(bytes).unwrap().to_rgb8();
-            let [x, y, _, _] = pos[0];
+            let [x, y, _, _] = *pos
+                .iter()
+                .find(|&&[x, y, w, h]| x >= 0. && y >= 0. && x + w <= 595. && y + h <= 842.)
+                .unwrap();
+            if size == "Large" {
+                let (width, height) = image.dimensions();
+                for (ox, oy) in [(0, 0), (width - width / 5, height - height / 5)] {
+                    assert!(image.enumerate_pixels().any(|(x, y, p)| x >= ox
+                        && x < ox + width / 5
+                        && y >= oy
+                        && y < oy + height / 5
+                        && p[0] < 247));
+                }
+            }
             let scale = 150. / 72.;
             let left = (x * scale) as u32;
             let top = (y * scale) as u32;

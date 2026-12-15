@@ -233,7 +233,22 @@ fn watermark_header(mark: &crate::renderers::watermark::Mark) -> String {
         .into_iter()
         .enumerate()
     {
-        let [x, y, cx, cy] = rect.map(|v| (v * 12700.).round() as u32);
+        // DrawingML crops the original asset in thousandths of a percent.
+        let [left, top, w, h] = rect;
+        let right = left + w - PAGE_WIDTH as f32 / 20.;
+        let bottom = top + h - PAGE_HEIGHT as f32 / 20.;
+        let [l, t, r, b] = [-left / w, -top / h, right / w, bottom / h]
+            .map(|f| (f.clamp(0., 1.) * 100000.).round() as u32);
+        let [x, y, cx, cy] = [
+            left.max(0.),
+            top.max(0.),
+            w + left.min(0.) - right.max(0.),
+            h + top.min(0.) - bottom.max(0.),
+        ]
+        .map(|v| (v * 12700.).round() as u32);
+        if cx == 0 || cy == 0 {
+            continue;
+        }
         let serial = 1000000 + i;
         xml.push_str(&format!(r#"<w:r><w:drawing>
 <wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1">
@@ -245,7 +260,7 @@ fn watermark_header(mark: &crate::renderers::watermark::Mark) -> String {
              <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
              <pic:pic><pic:nvPicPr><pic:cNvPr id="{serial}" name="Image {serial}"/>
              <pic:cNvPicPr><a:picLocks noChangeAspect="1"/></pic:cNvPicPr></pic:nvPicPr>
-             <pic:blipFill><a:blip r:embed="rIdMark"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+             <pic:blipFill><a:blip r:embed="rIdMark"/><a:srcRect l="{l}" t="{t}" r="{r}" b="{b}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
              <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>
              <a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>
              </a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#));
