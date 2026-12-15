@@ -255,7 +255,7 @@ fn watermark_header(mark: &crate::renderers::watermark::Mark) -> String {
 <wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>{x}</wp:posOffset></wp:positionH>
 <wp:positionV relativeFrom="page"><wp:posOffset>{y}</wp:posOffset></wp:positionV>
 <wp:extent cx="{cx}" cy="{cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>
-             <wp:docPr id="{serial}" name="Image {serial}" />
+             <wp:wrapNone/><wp:docPr id="{serial}" name="Image {serial}" />
              <wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>
              <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
              <pic:pic><pic:nvPicPr><pic:cNvPr id="{serial}" name="Image {serial}"/>

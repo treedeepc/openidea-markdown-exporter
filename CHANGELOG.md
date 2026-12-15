@@ -1,21 +1,11 @@
-# 0.2.8 · 2026-12-15
-
-- Tiled watermarks keep their selected size and repeat past the page edges. The page clips the overflow. Centered watermarks shrink to fit.
-
-# 0.2.7 · 2026-12-15
-
-- Tiled watermarks leave two ems of clear space perpendicular to the text by default. Choose Compact, Normal, Wide or Extra wide in Watermark line spacing.
-
-# 0.2.6 · 2026-12-15
-
-- Watermark size is independent of tile density. Text targets 12, 20 or 32 pt and images target a long edge of 120, 200 or 320 pt. Fewer copies are placed to avoid overlap. Very long lines and short images scale to fit the page.
-
 # 0.2.5 · 2026-12-15
 
 ## Plugin overview
 
 - Add text and image watermarks for PDF, PNG and Word. Expose settings, export and watermark image management through MCP.
 - Update the English and Simplified Chinese descriptions with guidance on choosing a format, starting an export, and finding the output.
+- Tiled watermarks keep their selected size and repeat past the page edges. The page clips the overflow. Centered watermarks shrink to fit.
+- Tiled watermarks leave two ems of clear space perpendicular to the text by default. Choose Compact, Normal, Wide or Extra wide in Watermark line spacing.
 
 # 0.2.4 · 2026-12-14
 

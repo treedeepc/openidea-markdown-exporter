@@ -8,7 +8,7 @@
 
 **插件 ID：treedeep.mdgo**
 
-**版本：0.2.8 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
+**版本：0.2.5 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
 
 **源码：** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -106,7 +106,7 @@ OpenIDEA 的 Wasm 运行内存有限。长图最多 30,000 像素高；单个二
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.8.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.5.oiplugin
 
 开发目录仍可通过 openidea-plugin link 注册，然后在 IDE 的插件设置中重新扫描／重载。无签名包用于本地安装；独立签名包需要市场索引已登记 treedeep 的发布者公钥。
 

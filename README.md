@@ -8,7 +8,7 @@
 
 **Plugin ID: treedeep.mdgo**
 
-**Version: 0.2.8 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
+**Version: 0.2.5 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
 
 **Source:** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -106,7 +106,7 @@ Requires Rust, the `wasm32-wasip2` target, and an `openidea-plugin` tool compati
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.8.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.5.oiplugin
 
 Development directories can be registered with `openidea-plugin link`, followed by a rescan/reload in the IDE plugin settings. Unsigned packages support local installation. Standalone signed packages require the market index to contain the registered `treedeep` publisher public key.
 

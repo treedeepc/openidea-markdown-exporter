@@ -763,6 +763,10 @@ mod tests {
             .unwrap();
         roxmltree::Document::parse(&header).unwrap();
         assert!(header.matches("<wp:anchor ").count() >= 6);
+        assert_eq!(
+            header.matches("<wp:anchor ").count(),
+            header.matches("<wp:wrapNone/>").count()
+        );
         assert!(
             roxmltree::Document::parse(&header)
                 .unwrap()
