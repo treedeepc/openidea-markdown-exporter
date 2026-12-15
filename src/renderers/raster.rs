@@ -32,7 +32,7 @@ impl Write for LimitedOutput {
         Ok(())
     }
 }
-struct Builder(PathBuilder);
+pub(super) struct Builder(pub(super) PathBuilder);
 impl OutlineBuilder for Builder {
     fn move_to(&mut self, x: f32, y: f32) {
         self.0.move_to(x, y)

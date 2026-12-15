@@ -1,0 +1,110 @@
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "项目根目录相对路径，使用 / 分隔。"
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "pdf",
+        "png",
+        "png-pages",
+        "docx",
+        "html"
+      ]
+    },
+    "dpi": {
+      "type": "integer",
+      "enum": [
+        72,
+        96,
+        150,
+        200,
+        300
+      ]
+    },
+    "includeNavigation": {
+      "type": "boolean"
+    },
+    "pdfPageNumbers": {
+      "type": "boolean"
+    },
+    "overwrite": {
+      "type": "boolean",
+      "default": false
+    },
+    "watermark": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Text",
+            "Image"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "imagePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "项目根目录相对路径，使用 / 分隔。"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "Horizontal",
+            "Up 30°",
+            "Down 30°",
+            "Vertical"
+          ]
+        },
+        "size": {
+          "type": "string",
+          "enum": [
+            "Small",
+            "Medium",
+            "Large"
+          ]
+        },
+        "opacity": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 100
+        },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "Centered",
+            "Tiled"
+          ]
+        },
+        "density": {
+          "type": "string",
+          "enum": [
+            "Sparse",
+            "Standard",
+            "Dense",
+            "Extra dense"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "path",
+    "format"
+  ]
+}

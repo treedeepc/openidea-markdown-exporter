@@ -8,7 +8,7 @@
 
 **Plugin ID: treedeep.mdgo**
 
-**Version: 0.2.4 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
+**Version: 0.2.5 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
 
 **Source:** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -17,6 +17,23 @@
 Export Markdown as **PDF with a navigable outline (hierarchical heading bookmarks)**, **PNG long images or separate pages**, **editable Word documents with an automatic table of contents**, or offline HTML. The plugin description, release notes, native export menus, and settings labels follow the IDE language, with English and Simplified Chinese supported.
 
 PDF, PNG, and Word use a shared rich-text model based on the actual behavior of the original md2other implementation. Conversion runs locally and requires no Chrome, Pandoc, Office, Java, or online conversion service. Windows uses the system PowerShell for IDE-authorized atomic writes of binary files and does not require Python. macOS and Linux retain the Python 3 writer. Rendering and PNG compression run entirely in the plugin.
+
+
+## Add a watermark
+
+Enable the watermark in Export Settings. Enter a line of text or choose Image and import a PNG or JPEG from the current project (up to 4 MiB, 8 megapixels and 8192 pixels per side). One image is stored locally across projects and can be removed at any time.
+
+Choose the direction, size, opacity, and centered or tiled placement. Tiled density ranges from Sparse (2) to Standard (6), Dense (12) or Extra dense (24) per A4 page. Watermarks repeat on pages and along long images. Word puts them behind the body using a header, so opaque content can cover them. HTML remains unmarked.
+
+## Export through MCP
+
+Enable the MDGo tools in the OpenIDEA MCP server. Use status to check settings, export to generate files, and watermark_image to manage the saved image. Export options apply to one call and overwriting is off by default.
+
+`treedeep_mdgo__status` · `treedeep_mdgo__export` · `treedeep_mdgo__watermark_image`
+
+```json
+{"path":"docs/guide.md","format":"pdf","watermark":{"text":"DRAFT","placement":"Tiled","opacity":15}}
+```
 
 ## Usage
 
@@ -89,7 +106,7 @@ Requires Rust, the `wasm32-wasip2` target, and an `openidea-plugin` tool compati
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.4.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.5.oiplugin
 
 Development directories can be registered with `openidea-plugin link`, followed by a rescan/reload in the IDE plugin settings. Unsigned packages support local installation. Standalone signed packages require the market index to contain the registered `treedeep` publisher public key.
 

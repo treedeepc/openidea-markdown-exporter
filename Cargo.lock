@@ -537,7 +537,7 @@ dependencies = [
 
 [[package]]
 name = "openidea-plugin-cn-treedeep-mdgo"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "base64",
  "brotli",
@@ -549,6 +549,7 @@ dependencies = [
  "printpdf",
  "pulldown-cmark",
  "roxmltree",
+ "serde_json",
  "tiny-skia",
  "ttf-parser 0.25.1",
  "zip",

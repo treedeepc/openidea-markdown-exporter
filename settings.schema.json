@@ -30,6 +30,101 @@
       "title": "Allowed HTTP image host",
       "description": "Optional exact host or URL for unencrypted images. Requires the matching network permission. Leave empty for HTTPS only.",
       "default": ""
+    },
+    "watermarkEnabled": {
+      "type": "boolean",
+      "title": "Enable watermark",
+      "group": "Watermark",
+      "default": false,
+      "description": "Apply to PDF, long and paginated PNG, and Word. HTML is unaffected."
+    },
+    "watermarkType": {
+      "type": "string",
+      "title": "Watermark type",
+      "group": "Watermark",
+      "default": "Text",
+      "enum": [
+        "Text",
+        "Image"
+      ],
+      "description": "For Image, import a PNG or JPEG from the current project below. One local image is shared across projects."
+    },
+    "watermarkText": {
+      "type": "string",
+      "title": "Watermark text",
+      "group": "Watermark",
+      "default": "",
+      "description": "Enter up to 48 characters on one line.",
+      "when": {
+        "key": "watermarkType",
+        "equals": "Text"
+      }
+    },
+    "watermarkDirection": {
+      "type": "string",
+      "title": "Direction",
+      "group": "Watermark",
+      "default": "Up 30°",
+      "enum": [
+        "Horizontal",
+        "Up 30°",
+        "Down 30°",
+        "Vertical"
+      ]
+    },
+    "watermarkSize": {
+      "type": "string",
+      "title": "Watermark size",
+      "group": "Watermark",
+      "default": "Medium",
+      "enum": [
+        "Small",
+        "Medium",
+        "Large"
+      ]
+    },
+    "watermarkOpacity": {
+      "type": "string",
+      "title": "Opacity",
+      "group": "Watermark",
+      "default": "15%",
+      "enum": [
+        "5%",
+        "10%",
+        "15%",
+        "20%",
+        "30%",
+        "50%",
+        "75%",
+        "100%"
+      ]
+    },
+    "watermarkPlacement": {
+      "type": "string",
+      "title": "Placement",
+      "group": "Watermark",
+      "default": "Centered",
+      "enum": [
+        "Centered",
+        "Tiled"
+      ]
+    },
+    "watermarkDensity": {
+      "type": "string",
+      "group": "Watermark",
+      "title": "Tile density",
+      "default": "Standard",
+      "enum": [
+        "Sparse",
+        "Standard",
+        "Dense",
+        "Extra dense"
+      ],
+      "when": {
+        "key": "watermarkPlacement",
+        "equals": "Tiled"
+      },
+      "description": "A4 grids (columns × rows): 1 × 2, 2 × 3, 3 × 4 or 4 × 6. Long images adapt to their height."
     }
   }
 }

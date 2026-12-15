@@ -1,0 +1,304 @@
+use super::{
+    fonts::Fonts,
+    layout::{HEIGHT, Layout, Primitive, WIDTH},
+    raster::Builder,
+};
+use crate::images::{ImageAsset, ImageMap};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use openidea_plugin::{Error, FileDialog, FileFilter, Invocation, NotificationLevel, host};
+use tiny_skia::{FillRule, FilterQuality, Paint, PathBuilder, Pixmap, PixmapPaint, Transform};
+
+const KEY: &str = "watermark.image.v1";
+const SOURCE: &str = "\0mdgo-watermark";
+const EDGE: u32 = 1200;
+
+fn image(bytes: &[u8]) -> Result<Pixmap, String> {
+    if bytes.len() > 4 * 1024 * 1024
+        || !matches!(
+            image::guess_format(bytes),
+            Ok(image::ImageFormat::Png | image::ImageFormat::Jpeg)
+        )
+    {
+        return Err("请选择不超过 4 MiB 的 PNG 或 JPEG 水印图片".into());
+    }
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?;
+    let (w, h) = reader.into_dimensions().map_err(|_| "无法识别水印尺寸")?;
+    if w == 0 || h == 0 || w.max(h) > 8192 || w as u64 * h as u64 > 8_000_000 {
+        return Err("水印图片不能超过 800 万像素，最长边不能超过 8192 像素".into());
+    }
+    let decoded = image::load_from_memory(bytes).map_err(|_| "水印图片解码失败")?;
+    let rgba = if w.max(h) > EDGE {
+        decoded.thumbnail(EDGE, EDGE)
+    } else {
+        decoded
+    }
+    .into_rgba8();
+    let mut pix = Pixmap::new(rgba.width(), rgba.height()).ok_or("水印图片尺寸无效")?;
+    for (dst, src) in pix.pixels_mut().iter_mut().zip(rgba.pixels()) {
+        let [r, g, b, a] = src.0;
+        *dst = tiny_skia::ColorU8::from_rgba(r, g, b, a).premultiply();
+    }
+    if pix.pixels().iter().all(|p| p.alpha() == 0) {
+        return Err("水印图片完全透明，请选择其他图片".into());
+    }
+    Ok(pix)
+}
+
+pub(crate) fn manage(ctx: &Invocation, import: bool) -> Result<Option<String>, Error> {
+    let msg = if import {
+        let dialog = FileDialog {
+            filters: vec![FileFilter {
+                name: "PNG / JPEG".into(),
+                extensions: vec!["png".into(), "jpg".into(), "jpeg".into()],
+            }],
+            ..Default::default()
+        };
+        let Some(path) = host::pick_file("选择当前项目中的水印图片", &dialog)? else {
+            return Ok(None);
+        };
+        store(ctx, &path)?;
+        format!(
+            "已保存水印图片 {}。请开启水印并将类型设为图片。",
+            path.rsplit(['/', '\\']).next().unwrap_or("")
+        )
+    } else {
+        host::storage::delete(KEY)?;
+        "已移除水印图片。可关闭水印或改用文字。".into()
+    };
+    host::notify(NotificationLevel::Info, "Markdown Exporter", &msg);
+    Ok(Some(msg))
+}
+
+pub(crate) fn store(ctx: &Invocation, path: &str) -> Result<(), Error> {
+    let bytes = ctx
+        .project()
+        .ok_or("请先打开项目")?
+        .read_bytes(path)
+        .map_err(|_| Error::Invalid("无法读取图片，请从当前项目内选择 PNG 或 JPEG".into()))?;
+    let pix = image(&bytes).map_err(Error::Invalid)?;
+    let png = pix.encode_png().map_err(|e| Error::Failed(e.to_string()))?;
+    host::storage::set(KEY, &STANDARD.encode(png))?;
+    Ok(())
+}
+pub(crate) fn stored() -> Result<bool, Error> {
+    Ok(host::storage::get(KEY)?.is_some())
+}
+pub(crate) fn remove() -> Result<(), Error> {
+    host::storage::delete(KEY)
+}
+
+fn text(value: &str) -> Result<Pixmap, String> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().count() > 48 || value.chars().any(char::is_control) {
+        return Err("请在导出设置里填写 1 至 48 个字符的单行水印文字".into());
+    }
+    let fonts = Fonts::new()?;
+    let face = fonts.face(true);
+    let em = face.units_per_em() as f32;
+    let mut paths = Vec::new();
+    let mut pen = 0.;
+    let (mut left, mut right, mut bottom, mut top) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    for ch in value.chars() {
+        let id = face
+            .glyph_index(ch)
+            .ok_or_else(|| format!("内置字体不支持水印字符「{ch}」，请换用图片水印"))?;
+        let mut builder = Builder(PathBuilder::new());
+        if let (Some(b), Some(path)) = (face.outline_glyph(id, &mut builder), builder.0.finish()) {
+            left = left.min(pen + b.x_min as f32);
+            right = right.max(pen + b.x_max as f32);
+            bottom = bottom.min(b.y_min as f32);
+            top = top.max(b.y_max as f32);
+            paths.push((pen, path));
+        }
+        pen += fonts.natural_advance(ch, em, true);
+    }
+    if paths.is_empty() {
+        return Err("水印文字没有可显示的字符".into());
+    }
+    let scale = (EDGE - 4) as f32 / (right - left).max(top - bottom);
+    let mut pix = Pixmap::new(
+        ((right - left) * scale).ceil() as u32 + 4,
+        ((top - bottom) * scale).ceil() as u32 + 4,
+    )
+    .ok_or("水印尺寸无效")?;
+    let mut paint = Paint::default();
+    paint.set_color_rgba8(48, 62, 82, 255);
+    for (x, path) in paths {
+        pix.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::from_row(
+                scale,
+                0.,
+                0.,
+                -scale,
+                2. + (x - left) * scale,
+                2. + top * scale,
+            ),
+            None,
+        );
+    }
+    Ok(pix)
+}
+
+pub(crate) struct Mark {
+    pub asset: ImageAsset,
+    size: f32,
+    grid: (usize, usize),
+}
+
+pub(crate) fn configured(
+    options: &serde_json::Value,
+    custom: Option<&[u8]>,
+) -> Result<Option<Mark>, Error> {
+    if !options["enabled"].as_bool().unwrap_or(false) {
+        return Ok(None);
+    }
+    let src = if let Some(bytes) = custom {
+        image(bytes).map_err(Error::Invalid)?
+    } else if options["type"] == "Image" {
+        let encoded = host::storage::get(KEY)?.ok_or("请在导出设置里先导入水印图片")?;
+        let bytes = STANDARD
+            .decode(encoded)
+            .map_err(|_| Error::Invalid("请重新导入水印图片".into()))?;
+        Pixmap::decode_png(&bytes).map_err(|_| Error::Invalid("请重新导入水印图片".into()))?
+    } else {
+        text(options["text"].as_str().unwrap_or("")).map_err(Error::Invalid)?
+    };
+    let angle: f32 = match options["direction"].as_str() {
+        Some("Horizontal") => 0.,
+        Some("Down 30°") => 30.,
+        Some("Vertical") => 90.,
+        _ => -30.,
+    };
+    let opacity = options["opacity"].as_u64().unwrap_or(15).clamp(5, 100);
+    let size = match options["size"].as_str() {
+        Some("Small") => 0.30,
+        Some("Large") => 0.78,
+        _ => 0.54,
+    };
+    let (s, c) = angle.to_radians().sin_cos();
+    let (w, h) = (src.width() as f32, src.height() as f32);
+    let (dx, dy) = (c.abs() * w + s.abs() * h, c.abs() * h + s.abs() * w);
+    let mut pix = Pixmap::new(dx.ceil() as u32 + 2, dy.ceil() as u32 + 2).ok_or("水印尺寸无效")?;
+    let transform = Transform::from_row(
+        c,
+        s,
+        -s,
+        c,
+        1. + (dx - c * w + s * h) / 2.,
+        1. + (dy - s * w - c * h) / 2.,
+    );
+    let paint = PixmapPaint {
+        opacity: opacity as f32 / 100.,
+        quality: FilterQuality::Bilinear,
+        ..Default::default()
+    };
+    pix.draw_pixmap(0, 0, src.as_ref(), &paint, transform, None);
+    let asset = ImageAsset {
+        bytes: pix.encode_png().map_err(|e| Error::Failed(e.to_string()))?,
+        mime: "image/png".into(),
+        width: pix.width(),
+        height: pix.height(),
+    };
+    Ok(Some(Mark {
+        asset,
+        size,
+        grid: if options["placement"] != "Tiled" {
+            (1, 1)
+        } else {
+            match options["density"].as_str() {
+                Some("Sparse") => (1, 2),
+                Some("Dense") => (3, 4),
+                Some("Extra dense") => (4, 6),
+                _ => (2, 3),
+            }
+        },
+    }))
+}
+
+impl Mark {
+    pub fn positions(&self, height: f32) -> Vec<[f32; 4]> {
+        let (cols, rows_per_page) = self.grid;
+        let rows = (height / HEIGHT * rows_per_page as f32).round().max(1.) as usize;
+        let (cw, ch) = (WIDTH / cols as f32, height / rows as f32);
+        let (w, h) = (self.asset.width as f32, self.asset.height as f32);
+        let scale = (cw * self.size / w.max(h)).min(ch * 0.85 / h);
+        let (w, h) = (w * scale, h * scale);
+        let mut out = Vec::new();
+        for row in 0..rows {
+            for col in 0..cols {
+                out.push([
+                    (col as f32 + 0.5) * cw - w / 2.,
+                    (row as f32 + 0.5) * ch - h / 2.,
+                    w,
+                    h,
+                ]);
+            }
+        }
+        out
+    }
+}
+
+pub(crate) fn layout<'a>(
+    blocks: &[crate::document::Block],
+    images: &'a mut ImageMap,
+    continuous: bool,
+    mark: Option<Mark>,
+) -> Result<Layout<'a>, String> {
+    let Some(mark) = mark else {
+        return super::layout(blocks, images, continuous);
+    };
+    if images.contains_key(SOURCE) {
+        return Err("水印资源冲突".into());
+    }
+    images.insert(SOURCE.into(), mark.asset.clone());
+    let mut layout = super::layout(blocks, images, continuous)?;
+    for page in &mut layout.pages {
+        for [x, y, width, height] in mark.positions(page.height) {
+            page.items.push(Primitive::Image {
+                source: SOURCE.into(),
+                alt: String::new(),
+                x,
+                y,
+                width,
+                height,
+            });
+        }
+    }
+    Ok(layout)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn density_grids_fit_and_scale_for_long_images() {
+        for (density, n) in [
+            ("Sparse", 2),
+            ("Standard", 6),
+            ("Dense", 12),
+            ("Extra dense", 24),
+        ] {
+            let mut options = serde_json::json!({"enabled":true,"text":"审阅","placement":"Tiled","density":density,"size":"Large"});
+            let mark = configured(&options, None).unwrap().unwrap();
+            assert_eq!(mark.positions(HEIGHT).len(), n);
+            assert_eq!(mark.positions(HEIGHT * 2.).len(), 2 * n);
+            for [x, y, w, h] in mark.positions(118.) {
+                assert!(x >= 0. && y >= 0. && x + w <= WIDTH && y + h <= 118.)
+            }
+            options["placement"] = serde_json::json!("Centered");
+            assert_eq!(
+                configured(&options, None)
+                    .unwrap()
+                    .unwrap()
+                    .positions(HEIGHT)
+                    .len(),
+                1
+            );
+        }
+    }
+}

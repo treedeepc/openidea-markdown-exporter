@@ -1,3 +1,10 @@
+# 0.2.5 · 2026-12-15
+
+## Plugin overview
+
+- Add text and image watermarks for PDF, PNG and Word. Expose settings, export and watermark image management through MCP.
+- Update the English and Simplified Chinese descriptions with guidance on choosing a format, starting an export, and finding the output.
+
 # 0.2.4 · 2026-12-14
 
 ## PDF page numbers

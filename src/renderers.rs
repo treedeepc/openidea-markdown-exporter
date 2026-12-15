@@ -3,6 +3,7 @@ mod fonts;
 mod layout;
 mod pdf;
 mod raster;
+pub(crate) mod watermark;
 use base64::{Engine, engine::general_purpose::STANDARD};
 pub use layout::{Layout, layout};
 pub use pdf::render_pdf;

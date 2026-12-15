@@ -6,10 +6,12 @@ pub mod document;
 pub mod docx;
 pub mod highlight;
 pub mod images;
+mod mcp;
 pub mod renderers;
 pub mod tables;
 mod writer;
 
+use renderers::watermark;
 use std::path::{Path, PathBuf};
 
 use openidea_plugin::{
@@ -195,11 +197,28 @@ fn perform_export(
     arg: Option<&str>,
     format: ExportFormat,
     dpi: u32,
+    request: Option<&serde_json::Value>,
 ) -> Result<Option<String>, Error> {
-    let source = choose_source(ctx, arg)?;
+    let source = match request {
+        Some(req) => mcp::path(ctx, &req["path"])?,
+        None => choose_source(ctx, arg)?,
+    };
     let project = ctx.project().ok_or("请先打开项目再导出")?;
-    let markdown = load_source(ctx, &source)?;
     let target = output_path(&source, format)?;
+    let markdown = load_source(ctx, &source)?;
+    let defaults = mcp::settings();
+    let options = request.unwrap_or(&defaults);
+    let mark = if format == ExportFormat::Html {
+        None
+    } else {
+        mcp::mark(
+            ctx,
+            &defaults["watermark"],
+            request
+                .map(|r| &r["watermark"])
+                .unwrap_or(&serde_json::Value::Null),
+        )?
+    };
 
     let task = host::begin_task("导出 Markdown", true);
     task.report(0, Some(3), Some("解析 Markdown"));
@@ -208,7 +227,7 @@ fn perform_export(
         return Ok(None);
     }
     task.report(1, Some(4), Some("读取图片资源"));
-    let resolved = images::resolve_images(&project, &source, &blocks, &mut |done, total| {
+    let mut resolved = images::resolve_images(&project, &source, &blocks, &mut |done, total| {
         task.report(done as u32, Some(total as u32), Some("读取图片资源"));
         !task.is_cancelled()
     });
@@ -216,7 +235,9 @@ fn perform_export(
         return Err(Error::Cancelled);
     }
     task.report(2, Some(4), Some("生成导出文件"));
-    let navigation = host::setting_bool("includeNavigation").unwrap_or(true);
+    let navigation = options["includeNavigation"]
+        .as_bool()
+        .unwrap_or(defaults["includeNavigation"] == true);
 
     // Generate all outputs before asking to overwrite and before any writes.
     let mut warnings: Vec<String> = resolved.warnings;
@@ -237,27 +258,33 @@ fn perform_export(
             vec![(target, text.into_bytes(), true)]
         }
         ExportFormat::Pdf => {
-            let layout =
-                renderers::layout(&blocks, &resolved.images, false).map_err(Error::Failed)?;
+            let layout = watermark::layout(&blocks, &mut resolved.images, false, mark)
+                .map_err(Error::Failed)?;
             warnings.extend(layout.warnings.clone());
             let title = Path::new(&source)
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("Markdown");
-            let page_numbers = host::setting_bool("pdfPageNumbers").unwrap_or(true);
+            let page_numbers = options["pdfPageNumbers"]
+                .as_bool()
+                .unwrap_or(defaults["pdfPageNumbers"] == true);
             let bytes = renderers::render_pdf(&layout, title, navigation, page_numbers)
                 .map_err(Error::Failed)?;
             vec![(target, bytes, false)]
         }
         ExportFormat::Docx => {
-            let bytes =
-                docx::render(&blocks, &resolved.images, navigation).map_err(Error::Failed)?;
+            let bytes = docx::render_marked(&blocks, &resolved.images, navigation, mark.as_ref())
+                .map_err(Error::Failed)?;
             vec![(target, bytes, false)]
         }
         ExportFormat::PngLong | ExportFormat::PngPages => {
-            let layout =
-                renderers::layout(&blocks, &resolved.images, format == ExportFormat::PngLong)
-                    .map_err(Error::Failed)?;
+            let layout = watermark::layout(
+                &blocks,
+                &mut resolved.images,
+                format == ExportFormat::PngLong,
+                mark,
+            )
+            .map_err(Error::Failed)?;
             warnings.extend(layout.warnings.clone());
             let paginated = format == ExportFormat::PngPages;
             let pages = renderers::render_png(&layout, dpi, paginated).map_err(Error::Failed)?;
@@ -280,7 +307,17 @@ fn perform_export(
         return Ok(None);
     }
     let filenames: Vec<String> = results.iter().map(|(path, _, _)| path.clone()).collect();
-    if !confirm_overwrites(&project, &filenames)? {
+    if let Some(req) = request {
+        if req["overwrite"] != true {
+            for path in &filenames {
+                if project.exists(path)? {
+                    return Err(Error::Invalid(format!(
+                        "输出文件已存在，请确认后指定 overwrite=true：{path}"
+                    )));
+                }
+            }
+        }
+    } else if !confirm_overwrites(&project, &filenames)? {
         return Ok(None);
     }
 
@@ -301,6 +338,13 @@ fn perform_export(
     task.report(3, Some(3), Some("完成"));
     for issue in &warnings {
         host::log(LogLevel::Warn, issue);
+    }
+    if request.is_some() {
+        warnings.sort();
+        warnings.dedup();
+        return Ok(Some(
+            serde_json::json!({"files":filenames,"warnings":warnings,"count":count}).to_string(),
+        ));
     }
     let notice = if count == 1 {
         format!("{} 已导出：{}", format.label(), filenames[0])
@@ -347,14 +391,17 @@ impl Plugin for Main {
         ctx: &Invocation,
         arg: Option<&str>,
     ) -> Result<Option<String>, Error> {
+        if matches!(id, "watermark-import" | "watermark-remove") {
+            return watermark::manage(ctx, id == "watermark-import");
+        }
         if id == "export-settings" {
-            host::open_settings(None)?;
+            host::open_settings(Some("export"))?;
             return Ok(None);
         }
         let format = ExportFormat::from_command(id)
             .ok_or_else(|| Error::NotFound(format!("unknown command: {id}")))?;
         let result = if self.project_write_granted {
-            perform_export(ctx, arg, format, command_dpi(id))
+            perform_export(ctx, arg, format, command_dpi(id), None)
         } else {
             Err(Error::Denied("project.write".into()))
         };
@@ -381,7 +428,7 @@ impl Plugin for Main {
     }
 }
 
-register_plugin!(Main);
+register_plugin!(Main, mcp);
 
 #[cfg(test)]
 mod tests {
@@ -596,9 +643,7 @@ mod tests {
         assert!(h.process_runs().is_empty());
     }
 
-    #[test]
-    fn binary_exports_invoke_atomic_helper_with_correct_bytes() {
-        let h = with_grants();
+    fn capture_outputs(h: &MockHost) -> Rc<RefCell<BTreeMap<String, Vec<u8>>>> {
         let captured: Rc<RefCell<BTreeMap<String, Vec<u8>>>> =
             Rc::new(RefCell::new(BTreeMap::new()));
         let captures = Rc::clone(&captured);
@@ -632,6 +677,164 @@ mod tests {
                 stderr: String::new(),
             })
         });
+        captured
+    }
+
+    #[test]
+    fn mcp_exports_apply_watermarks_and_respect_overwrites() {
+        use openidea_plugin::McpProvider;
+        use serde_json::{Value, json};
+        let h = test_host(&[
+            "storage",
+            "project.read",
+            "project.write",
+            "editor.read",
+            "process:powershell.exe",
+            "process:python3",
+        ]);
+        let captured = capture_outputs(&h);
+        let mut main = plugin(&h);
+        h.add_file(
+            p!("/project/demo.md"),
+            &format!(
+                "# 项目交付说明\n\n{}",
+                "## 导出与审阅\n\n请核对项目文档并保留阅读记录。\n\n".repeat(14)
+            ),
+        );
+        h.select_paths(&[p!("/project/unrelated.md")]);
+        let ctx = h.invocation();
+        h.set_setting("watermarkText", r#""内部审阅""#);
+        h.set_setting("watermarkEnabled", "true");
+        assert!(
+            !main
+                .call("status", "{}", &ctx)
+                .unwrap()
+                .contains("内部审阅")
+        );
+        for bad in [
+            "../demo.md",
+            "/demo.md",
+            "C:/demo.md",
+            "demo.rs",
+            "a/../demo.md",
+        ] {
+            assert!(
+                main.call(
+                    "export",
+                    &json!({"path":bad,"format":"pdf"}).to_string(),
+                    &ctx
+                )
+                .is_err()
+            );
+        }
+        for format in ["pdf", "png", "png-pages", "docx", "html"] {
+            let mut req = json!({"path":"demo.md","format":format,"dpi":72});
+            if format != "html" {
+                req["watermark"] = json!({"placement":"Tiled","opacity":20})
+            }
+            let result: Value =
+                serde_json::from_str(&main.call("export", &req.to_string(), &ctx).unwrap())
+                    .unwrap();
+            assert!(result["files"][0].as_str().unwrap().contains("demo"));
+        }
+        let html = r#"{"path":"demo.md","format":"html"}"#;
+        assert!(main.call("export", html, &ctx).is_err());
+        main.call(
+            "export",
+            r#"{"path":"demo.md","format":"html","overwrite":true}"#,
+            &ctx,
+        )
+        .unwrap();
+        let files = captured.borrow();
+        let pdf = printpdf::lopdf::Document::load_mem(&files[p!("/project/demo.pdf")]).unwrap();
+        assert!(pdf.get_pages().len() >= 2);
+        for page in pdf.get_pages().values() {
+            let content = pdf.get_page_content(*page).unwrap();
+            assert_eq!(String::from_utf8_lossy(&content).matches(" Do").count(), 6);
+        }
+        let mut archive =
+            zip::ZipArchive::new(std::io::Cursor::new(&files[p!("/project/demo.docx")])).unwrap();
+        use std::io::Read;
+        let mut header = String::new();
+        archive
+            .by_name("word/header1.xml")
+            .unwrap()
+            .read_to_string(&mut header)
+            .unwrap();
+        roxmltree::Document::parse(&header).unwrap();
+        assert_eq!(header.matches("<wp:anchor ").count(), 6);
+        assert!(archive.by_name("word/media/watermark.png").is_ok());
+        assert!(files.contains_key(p!("/project/demo-002.png")));
+        if let Some(dir) = std::env::var_os("MDGO_TEST_SAMPLE_DIR") {
+            for (name, bytes) in files.iter() {
+                std::fs::write(
+                    Path::new(&dir).join(Path::new(name).file_name().unwrap()),
+                    bytes,
+                )
+                .unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn imported_image_works_for_settings_and_mcp_and_removal_fails_closed() {
+        use openidea_plugin::McpProvider;
+        let h = test_host(&[
+            "storage",
+            "project.read",
+            "project.write",
+            "editor.read",
+            "process:powershell.exe",
+            "process:python3",
+        ]);
+        let mut main = plugin(&h);
+        let saved = capture_outputs(&h);
+        h.add_file(p!("/project/test.md"), "# MDGo");
+        h.add_file_bytes(
+            p!("/project/logo.png"),
+            include_bytes!("../tests/fixtures/assets/md2other-icon.png"),
+        );
+        h.set_setting("watermarkEnabled", "true");
+        h.set_setting("watermarkType", r#""Image""#);
+        h.set_setting("watermarkDirection", r#""Vertical""#);
+        let ctx = h.invocation();
+        let req = r#"{"path":"test.md","format":"png","dpi":72}"#;
+        assert!(main.call("export", req, &ctx).is_err());
+        h.answer_next_prompt(Some(&[p!("/project/logo.png")]));
+        main.run_command("watermark-import", &ctx, None).unwrap();
+        main.call("export", req, &ctx).unwrap();
+        let png = saved.borrow()[p!("/project/test.png")].clone();
+        main.call("watermark_image", r#"{"action":"remove"}"#, &ctx)
+            .unwrap();
+        assert!(main.call("export", req, &ctx).is_err());
+        main.call(
+            "export",
+            r#"{"path":"test.md","format":"png","dpi":72,"watermark":{"enabled":false}}"#,
+            &ctx,
+        )
+        .unwrap();
+        assert_ne!(png, saved.borrow()[p!("/project/test.png")]);
+        main.call(
+            "export",
+            r#"{"path":"test.md","format":"png","dpi":72,"watermark":{"imagePath":"logo.png"}}"#,
+            &ctx,
+        )
+        .unwrap();
+        assert_eq!(png, saved.borrow()[p!("/project/test.png")]);
+        assert!(!watermark::stored().unwrap());
+        main.call(
+            "watermark_image",
+            r#"{"action":"import","path":"logo.png"}"#,
+            &ctx,
+        )
+        .unwrap();
+        assert!(watermark::stored().unwrap());
+    }
+
+    #[test]
+    fn binary_exports_invoke_atomic_helper_with_correct_bytes() {
+        let h = with_grants();
+        let captured = capture_outputs(&h);
         h.add_file(p!("/project/example.md"), "# 标题\n\n正文");
         h.select_paths(&[p!("/project/example.md")]);
 
@@ -862,7 +1065,7 @@ mod tests {
         plugin(&h)
             .run_command("export-settings", &h.invocation(), None)
             .unwrap();
-        assert_eq!(h.opened_settings(), vec![None]);
+        assert_eq!(h.opened_settings(), vec![Some("export".into())]);
     }
 
     #[test]

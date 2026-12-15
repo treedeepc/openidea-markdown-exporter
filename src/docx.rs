@@ -126,6 +126,14 @@ struct Writer<'a> {
 /// Produces a normal, editable Office Open XML document. All resource access
 /// has already happened through the plugin's declared capabilities.
 pub fn render(blocks: &[Block], images: &ImageMap, include_toc: bool) -> Result<Vec<u8>, String> {
+    render_marked(blocks, images, include_toc, None)
+}
+pub(crate) fn render_marked(
+    blocks: &[Block],
+    images: &ImageMap,
+    include_toc: bool,
+    mark: Option<&crate::renderers::watermark::Mark>,
+) -> Result<Vec<u8>, String> {
     let mut writer = Writer {
         images,
         body: String::new(),
@@ -150,12 +158,17 @@ pub fn render(blocks: &[Block], images: &ImageMap, include_toc: bool) -> Result<
     }
 
     let title = first_heading(blocks).unwrap_or_else(|| "Markdown".to_string());
+    let header = if mark.is_some() {
+        r#"<w:headerReference w:type="default" r:id="rIdWatermark"/>"#
+    } else {
+        ""
+    };
     let document = format!(
         "{XML}<w:document xmlns:w=\"{W_NS}\" xmlns:r=\"{OFFICE_REL}\" \
          xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" \
          xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" \
          xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">\
-         <w:body>{}<w:sectPr><w:pgSz w:w=\"{PAGE_WIDTH}\" w:h=\"{PAGE_HEIGHT}\"/>\
+         <w:body>{}<w:sectPr>{header}<w:pgSz w:w=\"{PAGE_WIDTH}\" w:h=\"{PAGE_HEIGHT}\"/>\
          <w:pgMar w:top=\"{PAGE_MARGIN}\" w:right=\"{PAGE_MARGIN}\" \
          w:bottom=\"{PAGE_MARGIN}\" w:left=\"{PAGE_MARGIN}\" \
          w:header=\"360\" w:footer=\"360\" w:gutter=\"0\"/>\
@@ -166,12 +179,12 @@ pub fn render(blocks: &[Block], images: &ImageMap, include_toc: bool) -> Result<
     let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     let parts = [
-        ("[Content_Types].xml", writer.content_types()),
+        ("[Content_Types].xml", writer.content_types(mark.is_some())),
         ("_rels/.rels", root_relationships()),
         ("word/document.xml", document),
         (
             "word/_rels/document.xml.rels",
-            writer.document_relationships(),
+            writer.document_relationships(mark.is_some()),
         ),
         ("word/styles.xml", styles()),
         ("word/settings.xml", settings(include_toc)),
@@ -182,6 +195,20 @@ pub fn render(blocks: &[Block], images: &ImageMap, include_toc: bool) -> Result<
     for (name, data) in parts {
         archive.start_file(name, options).map_err(zip_error)?;
         archive.write_all(data.as_bytes()).map_err(zip_error)?;
+    }
+    if let Some(mark) = mark {
+        let header = watermark_header(mark);
+        let rels = format!(
+            r#"{XML}<Relationships xmlns="{REL_NS}"><Relationship Id="rIdMark" Type="{OFFICE_REL}/image" Target="media/watermark.png"/></Relationships>"#
+        );
+        for (name, bytes) in [
+            ("word/header1.xml", header.as_bytes()),
+            ("word/_rels/header1.xml.rels", rels.as_bytes()),
+            ("word/media/watermark.png", &mark.asset.bytes),
+        ] {
+            archive.start_file(name, options).map_err(zip_error)?;
+            archive.write_all(bytes).map_err(zip_error)?;
+        }
     }
     for item in writer.media {
         archive
@@ -194,6 +221,37 @@ pub fn render(blocks: &[Block], images: &ImageMap, include_toc: bool) -> Result<
         return Err("Word 文件超过插件的单文件 32 MiB 内存保护上限".into());
     }
     Ok(result)
+}
+
+// Page-relative header drawings repeat without shifting the editable body.
+fn watermark_header(mark: &crate::renderers::watermark::Mark) -> String {
+    let mut xml = format!(
+        r#"{XML}<w:hdr xmlns:w="{W_NS}" xmlns:r="{OFFICE_REL}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:p>"#
+    );
+    for (i, rect) in mark
+        .positions(PAGE_HEIGHT as f32 / 20.)
+        .into_iter()
+        .enumerate()
+    {
+        let [x, y, cx, cy] = rect.map(|v| (v * 12700.).round() as u32);
+        let serial = 1000000 + i;
+        xml.push_str(&format!(r#"<w:r><w:drawing>
+<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1">
+<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>{x}</wp:posOffset></wp:positionH>
+<wp:positionV relativeFrom="page"><wp:posOffset>{y}</wp:posOffset></wp:positionV>
+<wp:extent cx="{cx}" cy="{cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>
+             <wp:docPr id="{serial}" name="Image {serial}" />
+             <wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>
+             <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+             <pic:pic><pic:nvPicPr><pic:cNvPr id="{serial}" name="Image {serial}"/>
+             <pic:cNvPicPr><a:picLocks noChangeAspect="1"/></pic:cNvPicPr></pic:nvPicPr>
+             <pic:blipFill><a:blip r:embed="rIdMark"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+             <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>
+             <a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>
+             </a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#));
+    }
+    xml.push_str("</w:p></w:hdr>");
+    xml
 }
 
 fn zip_error(error: impl std::fmt::Display) -> String {
@@ -884,7 +942,7 @@ impl Writer<'_> {
         self.body.push_str("</w:tr>");
     }
 
-    fn document_relationships(&self) -> String {
+    fn document_relationships(&self, watermark: bool) -> String {
         let mut result = format!("{XML}<Relationships xmlns=\"{REL_NS}\">");
         for (id, kind, target) in [
             ("rIdStyles", "styles", "styles.xml"),
@@ -894,6 +952,9 @@ impl Writer<'_> {
             result.push_str(&format!(
                 "<Relationship Id=\"{id}\" Type=\"{OFFICE_REL}/{kind}\" Target=\"{target}\"/>"
             ));
+        }
+        if watermark {
+            result.push_str(&format!(r#"<Relationship Id="rIdWatermark" Type="{OFFICE_REL}/header" Target="header1.xml"/>"#));
         }
         for item in &self.relationships {
             result.push_str(&format!(
@@ -912,7 +973,7 @@ impl Writer<'_> {
         result
     }
 
-    fn content_types(&self) -> String {
+    fn content_types(&self, watermark: bool) -> String {
         let mut result = format!(
             "{XML}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
         );
@@ -955,6 +1016,9 @@ impl Writer<'_> {
             result.push_str(&format!(
                 "<Override PartName=\"{part}\" ContentType=\"{mime}\"/>"
             ));
+        }
+        if watermark {
+            result.push_str(r#"<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/media/watermark.png" ContentType="image/png"/>"#);
         }
         result.push_str("</Types>");
         result

@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "import",
+        "remove"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "项目根目录相对路径，使用 / 分隔。"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "action"
+  ]
+}

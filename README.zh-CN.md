@@ -8,7 +8,7 @@
 
 **插件 ID：treedeep.mdgo**
 
-**版本：0.2.4 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
+**版本：0.2.5 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
 
 **源码：** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -17,6 +17,23 @@
 将 Markdown 导出为 **带目录导航（层级标题书签）的 PDF**、**PNG 长图或分页图片**、**带自动目录的可编辑 Word 文档**，或离线 HTML。插件介绍、更新日志、原生导出菜单和设置文案支持英文与简体中文，并随 IDE 语言切换。
 
 PDF、PNG、Word 以原 md2other 的实际实现为功能基准，使用共享的富文本模型。转换在本机进行，不需要 Chrome、Pandoc、Office、Java 或在线转换服务。Windows 使用系统自带的 PowerShell 完成经过 IDE 授权的二进制原子写入，不需要安装 Python；macOS 和 Linux 保留 Python 3 写入方式。渲染和 PNG 压缩均在插件内部完成。
+
+
+## 添加水印
+
+在“导出设置”中开启水印，输入单行文字，或选择图片模式并点击“导入水印图片…”。从当前项目选择 PNG 或 JPEG（最多 4 MiB、800 万像素、最长边 8192 像素）。图片保存在本机插件存储中，所有项目共用一张，可随时移除。
+
+可调整方向、大小、不透明度和居中或平铺方式。选择平铺后可设置水印密度，每张 A4 页可选稀疏（2 个）、标准（6 个）、密集（12 个）或超密（24 个）。PDF 和分页 PNG 逐页显示水印，长图分段重复。Word 将水印放在页眉的正文下方，图片或不透明背景可能遮挡水印。HTML 不加水印。
+
+## 通过 MCP 导出
+
+在 OpenIDEA 的 MCP 服务器启用 MDGo 工具。使用 status 查询当前设置，export 导出文件，watermark_image 管理已保存的水印图片。单次导出可以指定独立水印，默认禁止覆盖。
+
+`treedeep_mdgo__status` · `treedeep_mdgo__export` · `treedeep_mdgo__watermark_image`
+
+```json
+{"path":"docs/guide.md","format":"pdf","watermark":{"text":"DRAFT","placement":"Tiled","opacity":15}}
+```
 
 ## 使用
 
@@ -89,7 +106,7 @@ OpenIDEA 的 Wasm 运行内存有限。长图最多 30,000 像素高；单个二
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.4.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.5.oiplugin
 
 开发目录仍可通过 openidea-plugin link 注册，然后在 IDE 的插件设置中重新扫描／重载。无签名包用于本地安装；独立签名包需要市场索引已登记 treedeep 的发布者公钥。
 
