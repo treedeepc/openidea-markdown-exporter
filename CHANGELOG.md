@@ -2,6 +2,7 @@
 
 ## Plugin overview
 
+- Include the full Apache License 2.0 and OpenIDEA SDK copyright notice in the packaged NOTICE.md.
 - The host must declare mcp.project-root-isolation.v1 at activation. Without it, MCP only allows status checks and removal of the saved watermark. Menu exports and settings remain available.
 - Add text and image watermarks for PDF, PNG and Word. Expose settings, export and watermark image management through MCP.
 - Update the English and Simplified Chinese descriptions with guidance on choosing a format, starting an export, and finding the output.
