@@ -2,6 +2,7 @@
 
 ## Plugin overview
 
+- The host must declare mcp.project-root-isolation.v1 at activation. Without it, MCP only allows status checks and removal of the saved watermark. Menu exports and settings remain available.
 - Add text and image watermarks for PDF, PNG and Word. Expose settings, export and watermark image management through MCP.
 - Update the English and Simplified Chinese descriptions with guidance on choosing a format, starting an export, and finding the output.
 - Tiled watermarks keep their selected size and repeat past the page edges. The page clips the overflow. Centered watermarks shrink to fit.

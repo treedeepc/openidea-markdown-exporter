@@ -31,4 +31,6 @@ Markdown 导出器为 OpenIDEA 提供本地文档导出功能。写好项目说�
 
 ## 通过 MCP 导出
 
+宿主必须在启动插件时声明单项目根隔离能力 mcp.project-root-isolation.v1。缺少该能力时，MCP 仅允许查询状态和移除已保存的水印图片，菜单导出和设置仍可使用。
+
 在 OpenIDEA 的 MCP 服务器启用 MDGo 工具。使用 status 查询当前设置，export 导出文件，watermark_image 管理已保存的水印图片。单次导出可以指定独立水印，默认禁止覆盖。

@@ -21,6 +21,7 @@ use openidea_plugin::{
 #[derive(Default)]
 pub struct Main {
     project_write_granted: bool,
+    mcp_root_isolated: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -381,6 +382,7 @@ fn perform_export(
 
 impl Plugin for Main {
     fn activate(&mut self, context: &Context) -> Result<(), Error> {
+        self.mcp_root_isolated = context.has("mcp.project-root-isolation.v1");
         self.project_write_granted = context.has("project.write");
         Ok(())
     }
@@ -685,6 +687,7 @@ mod tests {
         use openidea_plugin::McpProvider;
         use serde_json::{Value, json};
         let h = test_host(&[
+            "mcp.project-root-isolation.v1",
             "storage",
             "project.read",
             "project.write",
@@ -788,6 +791,29 @@ mod tests {
     }
 
     #[test]
+    fn legacy_host_denies_mcp_file_access_before_resolving_paths() {
+        use openidea_plugin::McpProvider;
+        let h = test_host(&["project.read", "project.write", "storage"]);
+        let mut main = plugin(&h);
+        let ctx = h.invocation();
+        let status: serde_json::Value =
+            serde_json::from_str(&main.call("status", "{}", &ctx).unwrap()).unwrap();
+        assert_eq!(status["projectRootIsolation"], false);
+        for tool in ["export", "watermark_image"] {
+            let response = main.call(
+                tool,
+                r#"{"action":"import","path":"demo.md","mcp.project-root-isolation.v1":true}"#,
+                &ctx,
+            );
+            assert!(
+                matches!(response,Err(Error::Denied(msg)) if msg.contains("MCP_PROJECT_ROOT_ISOLATION_REQUIRED"))
+            );
+        }
+        main.call("watermark_image", r#"{"action":"remove"}"#, &ctx)
+            .unwrap();
+    }
+
+    #[test]
     fn size_setting_changes_real_png_at_high_density() {
         let h = with_grants();
         let saved = capture_outputs(&h);
@@ -857,6 +883,7 @@ mod tests {
     fn imported_image_works_for_settings_and_mcp_and_removal_fails_closed() {
         use openidea_plugin::McpProvider;
         let h = test_host(&[
+            "mcp.project-root-isolation.v1",
             "storage",
             "project.read",
             "project.write",

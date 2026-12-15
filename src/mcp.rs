@@ -83,6 +83,12 @@ impl McpProvider for Main {
         if !req.is_object() {
             return Err(Error::Invalid("参数必须是 JSON 对象".into()));
         }
+        // A client argument or user setting cannot attest to host isolation.
+        if !self.mcp_root_isolated
+            && (tool == "export" || (tool == "watermark_image" && req["action"] == "import"))
+        {
+            return Err(Error::Denied("MCP_PROJECT_ROOT_ISOLATION_REQUIRED: 当前宿主未声明 MCP 单项目根隔离，请升级 OpenIDEA".into()));
+        }
         match tool {
             "status" => {
                 let mut cfg = settings();
@@ -90,7 +96,7 @@ impl McpProvider for Main {
                 wm["textConfigured"] = json!(!wm["text"].as_str().unwrap_or("").trim().is_empty());
                 wm.as_object_mut().unwrap().remove("text");
                 wm["imageStored"] = json!(watermark::stored()?);
-                Ok(json!({"formats":["pdf","png","png-pages","docx","html"],"settings":cfg,"projectWrite":self.project_write_granted,"version":env!("CARGO_PKG_VERSION")}).to_string())
+                Ok(json!({"formats":["pdf","png","png-pages","docx","html"],"settings":cfg,"projectRootIsolation":self.mcp_root_isolated,"projectWrite":self.project_write_granted,"version":env!("CARGO_PKG_VERSION")}).to_string())
             }
             "watermark_image" => {
                 match req["action"].as_str() {

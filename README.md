@@ -27,6 +27,8 @@ Choose the direction, opacity and placement. Tiled mode targets 2, 6, 12 or 24 c
 
 ## Export through MCP
 
+The host must declare mcp.project-root-isolation.v1 at activation. Without it, MCP only allows status checks and removal of the saved watermark. Menu exports and settings remain available.
+
 Enable the MDGo tools in the OpenIDEA MCP server. Use status to check settings, export to generate files, and watermark_image to manage the saved image. Export options apply to one call and overwriting is off by default.
 
 `treedeep_mdgo__status` · `treedeep_mdgo__export` · `treedeep_mdgo__watermark_image`

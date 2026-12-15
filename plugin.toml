@@ -386,21 +386,21 @@ when = "!resourceIsDir && resourceSelectionCount == 1 && (resourceExtname == .md
 
 [[contributes.mcpTools]]
 name = "status"
-description = "MDGo：查询导出格式、当前设置、水印状态和项目写入权限，不返回水印原文或图片数据。"
+description = "MDGo：查询导出格式、当前设置、水印状态和项目写入权限，不返回水印原文或图片数据。返回宿主单项目根隔离状态。"
 inputSchema = "src/mcp/status.json"
 readOnly = true
 destructive = false
 
 [[contributes.mcpTools]]
 name = "export"
-description = "MDGo：将项目内 .md 或 .markdown 导出到同目录，支持 PDF、PNG 长图、PNG 分页、Word 和 HTML。可为本次导出指定清晰度、目录、页码和水印，HTML 不加水印。覆盖已有文件需显式 overwrite=true。"
+description = "MDGo：将项目内 .md 或 .markdown 导出到同目录，支持 PDF、PNG 长图、PNG 分页、Word 和 HTML。可为本次导出指定清晰度、目录、页码和水印，HTML 不加水印。覆盖已有文件需显式 overwrite=true。导入和导出需要宿主支持 MCP 单项目根隔离。"
 inputSchema = "src/mcp/export.json"
 readOnly = false
 destructive = true
 
 [[contributes.mcpTools]]
 name = "watermark_image"
-description = "MDGo：从当前项目导入 PNG 或 JPEG 作为跨项目共用水印，或移除已保存的图片。此操作会更改本机插件存储。"
+description = "MDGo：从当前项目导入 PNG 或 JPEG 作为跨项目共用水印，或移除已保存的图片。此操作会更改本机插件存储。导入和导出需要宿主支持 MCP 单项目根隔离。"
 inputSchema = "src/mcp/watermark_image.json"
 readOnly = false
 destructive = true
