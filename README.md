@@ -8,7 +8,7 @@
 
 **Plugin ID: treedeep.mdgo**
 
-**Version: 0.2.5 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
+**Version: 0.2.9 · Minimum plugin API: 1.22 (OpenIDEA 0.1.59)**
 
 **Source:** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -18,6 +18,12 @@ Export Markdown as **PDF with a navigable outline (hierarchical heading bookmark
 
 PDF, PNG, and Word use a shared rich-text model based on the actual behavior of the original md2other implementation. Conversion runs locally and requires no Chrome, Pandoc, Office, Java, or online conversion service. Windows uses the system PowerShell for IDE-authorized atomic writes of binary files and does not require Python. macOS and Linux retain the Python 3 writer. Rendering and PNG compression run entirely in the plugin.
 
+
+## Using Document Vault, Code Atlas and Markdown Exporter together
+
+Open `首页.md` in **Document Vault** and link a note with `[First note](笔记/第一篇笔记.md)`. Right-click the home page or folder in the project tree and choose **Atlas: Analyze Current** to inspect links and backlinks. Open the note you want to share and use **Markdown Exporter** to create a PDF, PNG, editable Word document or offline HTML.
+
+Each plugin works independently. They share ordinary Markdown files in the project. Encrypted `.oivault` files are excluded from analysis and export.
 
 ## Add a watermark
 
@@ -108,7 +114,7 @@ Requires Rust, the `wasm32-wasip2` target, and an `openidea-plugin` tool compati
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.5.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.9.oiplugin
 
 Development directories can be registered with `openidea-plugin link`, followed by a rescan/reload in the IDE plugin settings. Unsigned packages support local installation. Standalone signed packages require the market index to contain the registered `treedeep` publisher public key.
 

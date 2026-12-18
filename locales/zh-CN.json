@@ -3,7 +3,7 @@
   "Markdown Export": "导出 Markdown",
   "Export PNG Long Image": "导出 PNG 长图",
   "Export PNG Pages": "导出 PNG 分页",
-  "A local Markdown exporter for PDF, PNG, editable Word and offline HTML, with text and image watermarks, bookmarks, and MCP tools.": "OpenIDEA 本地 Markdown 导出工具，支持 PDF、PNG、可编辑 Word 和离线 HTML，提供文字与图片水印、目录书签和 MCP 工具。",
+  "Export Markdown locally to PDF, PNG, editable Word and offline HTML with watermarks, bookmarks and MCP tools. Works with Document Vault notes and Code Atlas link analysis.": "本地导出 Markdown 为 PDF、PNG、可编辑 Word 和离线 HTML，支持水印、书签与 MCP。可配合文档库整理笔记，用 Atlas 核对引用后导出。",
   "Markdown Exporter: PDF": "PDF",
   "Markdown Exporter: PNG Long Image": "PNG 长图（默认清晰度）",
   "Markdown Exporter: PNG Pages": "PNG 分页（默认清晰度）",

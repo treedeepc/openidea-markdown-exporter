@@ -4,6 +4,12 @@
 
 Markdown Exporter converts Markdown to PDF, PNG, Word, or HTML directly in OpenIDEA. Conversion runs locally without uploading your files or requiring a browser or Office installation.
 
+## Using Document Vault, Code Atlas and Markdown Exporter together
+
+Open `首页.md` in **Document Vault** and link a note with `[First note](笔记/第一篇笔记.md)`. Right-click the home page or folder in the project tree and choose **Atlas: Analyze Current** to inspect links and backlinks. Open the note you want to share and use **Markdown Exporter** to create a PDF, PNG, editable Word document or offline HTML.
+
+Each plugin works independently. They share ordinary Markdown files in the project. Encrypted `.oivault` files are excluded from analysis and export.
+
 ## Choose a format
 
 - **PDF** works well for manuals and archives. Use heading bookmarks to jump between sections and page numbers to find them in print.

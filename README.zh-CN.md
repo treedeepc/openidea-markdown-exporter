@@ -8,7 +8,7 @@
 
 **插件 ID：treedeep.mdgo**
 
-**版本：0.2.5 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
+**版本：0.2.9 · 最低插件 API：1.22（OpenIDEA 0.1.59）**
 
 **源码：** https://github.com/treedeepc/openidea-markdown-exporter
 
@@ -18,6 +18,12 @@
 
 PDF、PNG、Word 以原 md2other 的实际实现为功能基准，使用共享的富文本模型。转换在本机进行，不需要 Chrome、Pandoc、Office、Java 或在线转换服务。Windows 使用系统自带的 PowerShell 完成经过 IDE 授权的二进制原子写入，不需要安装 Python；macOS 和 Linux 保留 Python 3 写入方式。渲染和 PNG 压缩均在插件内部完成。
 
+
+## 搭配使用文档库、Atlas 和 Markdown 导出器
+
+在**文档库**中打开 `首页.md`，用 `[第一篇笔记](笔记/第一篇笔记.md)` 链接笔记。在项目树中右键点击首页或目录，选择 **Atlas：分析当前**，查看链接和反向引用。打开准备分享的笔记，用 **Markdown 导出器** 生成 PDF、PNG、可编辑 Word 或离线 HTML。
+
+三款插件可单独安装，通过项目中的普通 Markdown 文件配合使用。加密的 `.oivault` 文件不参与关系分析或导出。
 
 ## 添加水印
 
@@ -108,7 +114,7 @@ OpenIDEA 的 Wasm 运行内存有限。长图最多 30,000 像素高；单个二
     cargo test --lib
     openidea-plugin build
     openidea-plugin check
-    openidea-plugin pack . --out treedeep.mdgo-0.2.5.oiplugin
+    openidea-plugin pack . --out treedeep.mdgo-0.2.9.oiplugin
 
 开发目录仍可通过 openidea-plugin link 注册，然后在 IDE 的插件设置中重新扫描／重载。无签名包用于本地安装；独立签名包需要市场索引已登记 treedeep 的发布者公钥。
 

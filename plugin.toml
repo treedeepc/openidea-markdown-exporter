@@ -1,9 +1,9 @@
 id = "treedeep.mdgo"
 name = "Markdown Exporter"
-version = "0.2.5"
+version = "0.2.9"
 description-file = "docs/plugin-overview.md"
 change-notes-file = "CHANGELOG.md"
-description = "A local Markdown exporter for PDF, PNG, editable Word and offline HTML, with text and image watermarks, bookmarks, and MCP tools."
+description = "Export Markdown locally to PDF, PNG, editable Word and offline HTML with watermarks, bookmarks and MCP tools. Works with Document Vault notes and Code Atlas link analysis."
 authors = ["TreeDeep <shushen@treedeep.cn>"]
 homepage = "https://treedeep.cn"
 categories = ["tools"]

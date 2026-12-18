@@ -1,3 +1,7 @@
+# 0.2.9 · 2026-12-18
+
+- Added a guide to organizing notes in Document Vault, reviewing references with Code Atlas and exporting the selected Markdown document.
+
 # 0.2.5 · 2026-12-15
 
 ## Plugin overview
